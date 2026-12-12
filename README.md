@@ -35,6 +35,14 @@ python -m app.main
 
 默认数据目录为项目根的 `data/`，首次运行自动创建 SQLite 数据库。
 
+测试期间如果希望每次启动都是全新状态，可开启自动清空做题历史（保留难度设置）：
+
+```bash
+RESET_ON_START=1 python -m app.main
+```
+
+Windows PowerShell 下为 `$env:RESET_ON_START='1'; python -m app.main`。正式使用不要开启。
+
 ## 测试
 
 ```bash

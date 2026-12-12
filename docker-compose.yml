@@ -8,6 +8,7 @@ services:
     environment:
       - TZ=Asia/Shanghai
       - PARENT_PIN=1234
+      # - RESET_ON_START=1   # 仅测试时打开：每次启动清空做题历史
     volumes:
       - ./data:/data
     restart: unless-stopped

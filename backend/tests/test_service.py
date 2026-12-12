@@ -171,6 +171,19 @@ class ServiceTest(unittest.TestCase):
             self.assertIn("words", item["prompt"])
             self.assertGreaterEqual(len(item["prompt"]["words"]), 2)
 
+    def test_clear_history_keeps_settings(self):
+        service.update_parent_settings(self.conn, 3, 2)
+        service.ensure_day(self.conn, WEEKEND)
+        page = self._pages(WEEKEND)[0]
+        service.submit_page(self.conn, WEEKEND, page["id"], self._page_answers(page["id"]))
+        service.clear_history(self.conn)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM pages").fetchone()[0], 0)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 0)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM checkins").fetchone()[0], 0)
+        settings = service.get_parent_settings(self.conn)
+        self.assertEqual(settings["math_level"], 3)
+        self.assertEqual(settings["sudoku_level"], 2)
+
     def test_settings_round_trip(self):
         service.update_parent_settings(self.conn, 3, 2)
         settings = service.get_parent_settings(self.conn)

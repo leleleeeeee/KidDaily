@@ -451,6 +451,15 @@ def reset_day(conn, day):
     ensure_day(conn, day)
 
 
+def clear_history(conn):
+    """清空全部做题记录（保留难度等设置），仅用于测试。"""
+    conn.execute("DELETE FROM attempts")
+    conn.execute("DELETE FROM page_completions")
+    conn.execute("DELETE FROM pages")
+    conn.execute("DELETE FROM checkins")
+    conn.commit()
+
+
 # ---------------------------------------------------------------- 备份
 
 def backup_if_needed(conn, data_dir, day):
