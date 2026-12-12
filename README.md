@@ -120,26 +120,20 @@ KidDaily/
 └─ README.md
 ```
 
-## NAS 部署（拉取镜像）
+## NAS 部署（最简单的方式）
 
-镜像由 GitHub Actions 在每次推送 `main` 时自动构建并推送到 GHCR（`.github/workflows/docker.yml`）。
+前提：GHCR 上已有 `ghcr.io/leleleeeeee/kiddaily:latest` 镜像（推送代码后由 GitHub Actions 自动构建，见 `.github/workflows/docker.yml`）。
 
-1. 在 NAS 上登录镜像仓库（私有镜像需要；用 GitHub personal access token，勾选 `read:packages`）：
-   ```bash
-   docker login ghcr.io -u <GitHub 用户名>
-   ```
-2. 把 `docker-compose.nas.yml` 放到 NAS 上的目录（`data/` 会保留打卡记录），在绿联 Docker 的 Compose 项目里导入并启动，或 SSH 执行：
-   ```bash
-   docker compose -f docker-compose.nas.yml up -d
-   ```
-3. 更新镜像：
-   ```bash
-   docker compose -f docker-compose.nas.yml pull
-   docker compose -f docker-compose.nas.yml up -d
-   ```
-   文件里的 watchtower 服务会每小时检查一次新镜像并自动重建容器，也可以完全交给它。
+1. 在 NAS 上建一个目录，例如 `docker/KidDaily`，把 `docker-compose.nas.yml` 放进去。
+2. 打开绿联 Docker 的「Compose / 项目」→ 新建项目 → 粘贴 yaml → 部署。
+3. 浏览器打开 `http://<NAS-IP>:8080` 即可使用。
+4. 更新：容器里的 watchtower 每小时自动拉取新镜像并重启；也可以在项目里手动「拉取镜像 → 重建」。
 
-如果希望匿名拉取镜像，可把 GitHub 仓库和 GHCR 包都设为公开（Package settings → Change visibility）。
+说明：
+
+- 打卡数据在 NAS 目录的 `data/` 里，更新不丢。
+- GitHub 仓库和 GHCR 镜像**都设为公开**时，NAS 无需登录即可拉取；私有镜像则需要先在 NAS 上执行 `docker login ghcr.io`。
+- 家长密码通过 yaml 里的 `PARENT_PIN` 修改（默认 1234）。
 
 ## 第三方数据
 
