@@ -261,5 +261,9 @@ def _valid_plan(value):
         if count is not None:
             if isinstance(count, bool) or not isinstance(count, int) or not (1 <= count <= 20):
                 return None
+            if kind == "math" and count not in (3, 6, 9, 12, 15):
+                return None
+            if kind == "sudoku" and count > 2:
+                return None
         plan.append({"kind": kind, "level": level, "count": count})
     return plan

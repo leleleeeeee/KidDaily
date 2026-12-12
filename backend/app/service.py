@@ -22,6 +22,7 @@ CHINESE_ACTIVITIES = ("literacy", "poem")
 SELF_CHECK_KINDS = ("literacy", "poem")
 
 DEFAULT_ITEM_COUNTS = {"math": 6, "sudoku": 1, "literacy": 8, "poem": 1}
+MATH_COUNTS = (3, 6, 9, 12, 15)
 MAX_PAGES = 10
 
 DEFAULT_WEEKDAY_PLAN = [{"kind": "auto", "level": "auto", "count": None}]
@@ -141,7 +142,7 @@ def _resolve_spec(rng, spec):
                 level = int(level)
             except (TypeError, ValueError):
                 level = rng.randint(math_gen.MIN_LEVEL, math_gen.MAX_LEVEL)
-        return "math", level, count or DEFAULT_ITEM_COUNTS["math"]
+        return "math", level, _math_count(count)
 
     if level == "auto":
         level = rng.randint(1, sudoku.MAX_LEVEL)
@@ -151,6 +152,14 @@ def _resolve_spec(rng, spec):
         except (TypeError, ValueError):
             level = rng.randint(1, sudoku.MAX_LEVEL)
     return "sudoku", level, count or DEFAULT_ITEM_COUNTS["sudoku"]
+
+
+def _math_count(count):
+    """数学题量：最多 15 题，且必须是 3 的倍数。"""
+    if not count:
+        return DEFAULT_ITEM_COUNTS["math"]
+    count = max(MATH_COUNTS[0], min(MATH_COUNTS[-1], int(count)))
+    return min(MATH_COUNTS, key=lambda value: abs(value - count))
 
 
 def _create_page(conn, day, kind, seq, rng, level, count, created):

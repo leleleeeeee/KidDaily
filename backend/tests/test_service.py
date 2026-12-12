@@ -1,5 +1,6 @@
 import json
 import os
+import random
 import tempfile
 import unittest
 
@@ -154,16 +155,30 @@ class ServiceTest(unittest.TestCase):
 
     def test_custom_plan(self):
         service.update_parent_settings(self.conn, weekend_plan=[
-            {"kind": "math", "level": "1", "count": 4},
+            {"kind": "math", "level": "1", "count": 3},
             {"kind": "sudoku", "level": "1", "count": 2},
             {"kind": "chinese", "level": "literacy", "count": 6},
         ])
         service.ensure_day(self.conn, WEEKEND)
         counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
-        self.assertEqual(counts["math"], 4)
+        self.assertEqual(counts["math"], 3)
         self.assertEqual(counts["sudoku"], 2)
         self.assertEqual(counts["literacy"], 6)
         self.assertEqual(len(self._pages(WEEKEND)), 3)
+
+    def test_math_count_limits(self):
+        service.update_parent_settings(
+            self.conn, weekday_plan=[{"kind": "math", "level": "1", "count": 15}]
+        )
+        service.ensure_day(self.conn, WEEKDAY)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM questions").fetchone()[0], 15)
+
+        # 旧数据里的非法数量会规整到 3 的倍数
+        rng = random.Random(1)
+        kind, _, count = service._resolve_spec(rng, {"kind": "math", "level": "1", "count": 4})
+        self.assertEqual(kind, "math")
+        self.assertIn(count, service.MATH_COUNTS)
+        self.assertEqual(count, 3)
 
     def test_plan_round_trip(self):
         plan = [{"kind": "sudoku", "level": "7", "count": 1}]

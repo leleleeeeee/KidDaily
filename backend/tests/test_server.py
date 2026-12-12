@@ -105,7 +105,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(len(data["weekday_plan"]), 1)
         self.assertEqual(len(data["weekend_plan"]), 5)
 
-        plan = [{"kind": "math", "level": "1", "count": 4}]
+        plan = [{"kind": "math", "level": "1", "count": 6}]
         status, data = self._request(
             "POST", "/api/parent/settings",
             {"pin": "2468", "weekend_plan": plan},
@@ -123,6 +123,12 @@ class ServerTest(unittest.TestCase):
         status, _ = self._request(
             "POST", "/api/parent/settings",
             {"pin": "2468", "weekend_plan": []},
+        )
+        self.assertEqual(status, 400)
+
+        status, _ = self._request(
+            "POST", "/api/parent/settings",
+            {"pin": "2468", "weekend_plan": [{"kind": "math", "level": "2", "count": 4}]},
         )
         self.assertEqual(status, 400)
 
