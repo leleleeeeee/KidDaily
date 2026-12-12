@@ -525,6 +525,12 @@ body.other-view .keypad {
   min-height: 20px;
 }
 
+.app-version {
+  margin-top: 28px;
+  font-size: 13px;
+  color: #c1c7d0;
+}
+
 /* ---------------------------------------------------------- 提示与庆祝 */
 
 .toast {

@@ -207,7 +207,7 @@ def _asset_version(frontend_dir):
             latest = max(latest, int(os.path.getmtime(os.path.join(frontend_dir, name))))
         except OSError:
             pass
-    return str(latest)
+    return dt.datetime.fromtimestamp(latest).strftime("%Y%m%d%H%M%S")
 
 
 def _level(value):
