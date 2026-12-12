@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="KidDaily">
+  <meta name="format-detection" content="telephone=no">
+  <title>KidDaily 每日小练习</title>
+  <link rel="stylesheet" href="/style.css?v=1">
+</head>
+<body class="today-view">
+  <header class="topbar">
+    <div class="brand">🌟 KidDaily</div>
+    <nav class="tabs">
+      <button type="button" class="tab active" data-view="today">今天</button>
+      <button type="button" class="tab" data-view="calendar">日历</button>
+      <button type="button" class="tab" data-view="parent">家长</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="view-today" class="view active">
+      <div class="day-head">
+        <div id="today-date" class="today-date"></div>
+        <div id="streak-badge" class="streak-badge"></div>
+      </div>
+
+      <h2 class="section-title">数学 <span id="math-progress" class="progress"></span></h2>
+      <div id="math-grid" class="math-grid"></div>
+
+      <h2 class="section-title">数独 <span id="sudoku-progress" class="progress"></span></h2>
+      <div id="sudoku-area" class="sudoku-area"></div>
+
+      <div class="submit-row">
+        <button type="button" id="submit-btn" class="btn-primary" disabled>提交检查</button>
+        <div id="submit-hint" class="hint"></div>
+      </div>
+    </section>
+
+    <section id="view-calendar" class="view">
+      <div class="cal-head">
+        <button type="button" id="cal-prev" class="btn-ghost">‹</button>
+        <div id="cal-title" class="cal-title"></div>
+        <button type="button" id="cal-next" class="btn-ghost">›</button>
+      </div>
+      <div class="cal-summary">
+        <span id="cal-streak"></span>
+        <span id="cal-stars"></span>
+      </div>
+      <div id="cal-grid" class="cal-grid"></div>
+    </section>
+
+    <section id="view-parent" class="view">
+      <div id="parent-gate" class="parent-gate">
+        <h2 class="section-title">家长设置</h2>
+        <p class="muted">请输入家长密码</p>
+        <input id="parent-pin" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="密码">
+        <button type="button" id="parent-login-btn" class="btn-primary">进入</button>
+        <div id="parent-msg" class="parent-msg"></div>
+      </div>
+      <div id="parent-panel" class="parent-panel" style="display:none;">
+        <h2 class="section-title">家长设置</h2>
+        <label class="field-label" for="math-level">数学难度</label>
+        <select id="math-level" class="select">
+          <option value="1">10 以内加减法</option>
+          <option value="2">20 以内（不进位 / 不退位）</option>
+          <option value="3">20 以内（含进位 / 退位）</option>
+        </select>
+        <label class="field-label" for="sudoku-level">数独难度</label>
+        <select id="sudoku-level" class="select">
+          <option value="1">简单（4×4，9 个提示数）</option>
+          <option value="2">中等（4×4，约 7 个提示数）</option>
+          <option value="3">挑战（4×4，约 5 个提示数）</option>
+        </select>
+        <button type="button" id="parent-save" class="btn-primary">保存设置</button>
+        <button type="button" id="parent-reset" class="btn-danger">重新生成今天的题目</button>
+        <div id="parent-msg2" class="parent-msg"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="keypad" class="keypad"></div>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="celebrate" class="celebrate hidden">
+    <div class="celebrate-card">
+      <div class="celebrate-emoji">🎉</div>
+      <div class="celebrate-title">打卡成功</div>
+      <div id="celebrate-stars" class="celebrate-stars"></div>
+      <div id="celebrate-streak" class="celebrate-streak"></div>
+      <button type="button" id="celebrate-close" class="btn-primary">太棒了</button>
+    </div>
+  </div>
+
+  <script src="/app.js?v=1"></script>
+</body>
+</html>

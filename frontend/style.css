@@ -1,0 +1,612 @@
+/* KidDaily 样式：触屏优先，兼容 iOS 12 Safari（避免 flex gap / aspect-ratio / clamp 等新特性） */
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  background: #f7f3ea;
+  color: #2f3542;
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+.math-card,
+.sudoku-cell {
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+/* ---------------------------------------------------------- 顶栏 */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(47, 53, 66, 0.08);
+  position: relative;
+  z-index: 5;
+}
+
+.brand {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.tabs {
+  display: flex;
+}
+
+.tab {
+  font-size: 18px;
+  padding: 8px 18px;
+  margin-left: 6px;
+  border-radius: 20px;
+  color: #6b7280;
+  background: #f1f3f7;
+}
+
+.tab.active {
+  background: #4a7cf6;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------- 布局 */
+
+main {
+  padding: 14px 18px 0;
+}
+
+.view {
+  display: none;
+}
+
+.view.active {
+  display: block;
+}
+
+body.today-view main {
+  padding-bottom: 330px;
+}
+
+.day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.today-date {
+  font-size: 20px;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.streak-badge {
+  font-size: 16px;
+  background: #fff3d6;
+  color: #b45309;
+  padding: 6px 12px;
+  border-radius: 16px;
+}
+
+.section-title {
+  font-size: 20px;
+  margin: 14px 0 8px;
+  color: #374151;
+}
+
+.progress {
+  font-size: 15px;
+  color: #9ca3af;
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+/* ---------------------------------------------------------- 数学题 */
+
+.math-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -6px;
+}
+
+.math-card {
+  width: calc(50% - 12px);
+  margin: 6px;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 3px solid transparent;
+  padding: 8px 14px;
+  min-height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 2px 4px rgba(47, 53, 66, 0.06);
+}
+
+.math-card.selected {
+  border-color: #4a7cf6;
+  box-shadow: 0 0 0 4px rgba(74, 124, 246, 0.12);
+}
+
+.math-card.solved {
+  background: #ecf9ee;
+  border-color: #86d18e;
+}
+
+.math-card .expr {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.slot {
+  min-width: 62px;
+  height: 54px;
+  margin-left: 8px;
+  background: #f1f4f9;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: 700;
+  color: #4a7cf6;
+}
+
+.slot.filled {
+  background: #e8f0ff;
+}
+
+.mark {
+  font-size: 30px;
+  color: #2f9e44;
+  font-weight: 700;
+  margin-left: 8px;
+}
+
+/* ---------------------------------------------------------- 数独 */
+
+.sudoku-area {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -6px;
+}
+
+.sudoku-wrap {
+  width: calc(50% - 12px);
+  margin: 6px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow: 0 2px 4px rgba(47, 53, 66, 0.06);
+  text-align: center;
+}
+
+.sudoku-wrap.solved {
+  background: #ecf9ee;
+}
+
+.sudoku-title {
+  font-size: 15px;
+  color: #9ca3af;
+  margin-bottom: 6px;
+}
+
+.sudoku-grid {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+  border: 3px solid #374151;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.sudoku-cell {
+  width: 25%;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: 600;
+  color: #4a7cf6;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.sudoku-cell:nth-child(4n) {
+  border-right: none;
+}
+
+.sudoku-cell:nth-child(n+13) {
+  border-bottom: none;
+}
+
+/* 2×2 宫的粗边界 */
+.sudoku-cell:nth-child(4n+2) {
+  border-right: 3px solid #374151;
+}
+
+.sudoku-cell:nth-child(n+5):nth-child(-n+8) {
+  border-bottom: 3px solid #374151;
+}
+
+.sudoku-cell.given {
+  background: #eef2f7;
+  color: #374151;
+  font-weight: 700;
+}
+
+.sudoku-cell.peer {
+  background: #f2f7ff;
+}
+
+.sudoku-cell.selected {
+  background: #ffe9a8;
+}
+
+.sudoku-cell.conflict {
+  color: #e03131;
+  background: #ffe3e3;
+}
+
+.sudoku-wrap.solved .sudoku-cell {
+  color: #2f9e44;
+  background: #ecf9ee;
+}
+
+/* ---------------------------------------------------------- 提交 */
+
+.submit-row {
+  margin: 18px 6px 10px;
+  text-align: center;
+}
+
+.btn-primary {
+  display: inline-block;
+  min-width: 220px;
+  background: #4a7cf6;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 600;
+  padding: 14px 28px;
+  border-radius: 14px;
+  box-shadow: 0 3px 6px rgba(74, 124, 246, 0.3);
+}
+
+.btn-primary:disabled {
+  background: #c7d2fe;
+  box-shadow: none;
+}
+
+.hint {
+  margin-top: 6px;
+  font-size: 15px;
+  color: #9ca3af;
+}
+
+/* ---------------------------------------------------------- 数字键盘 */
+
+.keypad {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: #ffffff;
+  border-top: 1px solid #e5e7eb;
+  padding: 8px 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  box-shadow: 0 -2px 8px rgba(47, 53, 66, 0.07);
+}
+
+body.other-view .keypad {
+  display: none;
+}
+
+.key {
+  width: calc(33.333% - 8px);
+  margin: 4px;
+  height: 58px;
+  border-radius: 12px;
+  background: #f1f4f9;
+  font-size: 28px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.key:active {
+  background: #dbe4f3;
+}
+
+.key:disabled {
+  opacity: 0.25;
+}
+
+/* 横屏时键盘收成一行，给题目留出高度 */
+@media (orientation: landscape) and (min-width: 900px) {
+  .key {
+    width: calc(8.333% - 8px);
+    height: 54px;
+  }
+
+  body.today-view main {
+    padding-bottom: 100px;
+  }
+}
+
+/* ---------------------------------------------------------- 日历 */
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.cal-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.btn-ghost {
+  font-size: 28px;
+  padding: 4px 18px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #4b5563;
+  box-shadow: 0 1px 3px rgba(47, 53, 66, 0.08);
+}
+
+.cal-summary {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 16px;
+  color: #6b7280;
+  margin-bottom: 10px;
+}
+
+.cal-summary span {
+  margin-right: 16px;
+}
+
+.cal-grid {
+  display: flex;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow: 0 2px 4px rgba(47, 53, 66, 0.06);
+}
+
+.cal-weekday {
+  width: 14.2857%;
+  text-align: center;
+  font-size: 14px;
+  color: #9ca3af;
+  padding: 6px 0;
+}
+
+.cal-day {
+  width: 14.2857%;
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  border-radius: 10px;
+  color: #4b5563;
+}
+
+.cal-day.empty {
+  visibility: hidden;
+}
+
+.cal-day.passed {
+  background: #d3f9d8;
+  color: #2b8a3e;
+  font-weight: 700;
+}
+
+.cal-stars {
+  font-size: 11px;
+  color: #f59f00;
+  letter-spacing: 1px;
+}
+
+/* ---------------------------------------------------------- 家长 */
+
+.parent-gate,
+.parent-panel {
+  max-width: 440px;
+}
+
+.muted {
+  color: #9ca3af;
+  font-size: 16px;
+}
+
+.pin-input,
+.select {
+  width: 100%;
+  max-width: 440px;
+  font-size: 20px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 2px solid #dbe0e8;
+  background: #ffffff;
+  margin: 6px 0 12px;
+  color: #2f3542;
+}
+
+.field-label {
+  display: block;
+  font-size: 16px;
+  color: #6b7280;
+  margin-top: 10px;
+}
+
+.parent-panel .btn-primary {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.btn-danger {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  background: #fff0f0;
+  color: #e03131;
+  font-size: 18px;
+  font-weight: 600;
+  padding: 12px;
+  border-radius: 12px;
+  border: 2px solid #ffc9c9;
+}
+
+.parent-msg {
+  margin-top: 10px;
+  font-size: 15px;
+  color: #4a7cf6;
+  min-height: 20px;
+}
+
+/* ---------------------------------------------------------- 提示与庆祝 */
+
+.toast {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  z-index: 50;
+  transform: translateX(-50%) translateY(-10px);
+  background: rgba(47, 53, 66, 0.92);
+  color: #ffffff;
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-size: 17px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  max-width: 80%;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.celebrate {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  background: rgba(255, 255, 255, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.celebrate.hidden {
+  display: none;
+}
+
+.celebrate-card {
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 30px 40px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(47, 53, 66, 0.18);
+  animation: pop 0.35s ease-out;
+}
+
+.celebrate-emoji {
+  font-size: 56px;
+}
+
+.celebrate-title {
+  font-size: 30px;
+  font-weight: 700;
+  color: #2f9e44;
+  margin: 6px 0;
+}
+
+.celebrate-stars {
+  font-size: 44px;
+  color: #f59f00;
+  letter-spacing: 6px;
+}
+
+.celebrate-streak {
+  font-size: 18px;
+  color: #6b7280;
+  margin: 8px 0 18px;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------- 小屏兜底 */
+
+@media (max-width: 640px) {
+  .math-card,
+  .sudoku-wrap {
+    width: calc(100% - 12px);
+  }
+
+  .math-card .expr {
+    font-size: 26px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .tabs {
+    margin-top: 6px;
+  }
+}

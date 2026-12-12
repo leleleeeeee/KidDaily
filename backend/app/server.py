@@ -1,0 +1,184 @@
+"""HTTP 服务：JSON API + 静态文件，仅用标准库。"""
+
+import datetime as dt
+import hmac
+import json
+import os
+import traceback
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import db, service
+
+MAX_BODY = 1_000_000
+
+MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
+
+
+def create_server(config):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "KidDaily/0.1"
+        protocol_version = "HTTP/1.1"
+        cfg = config
+
+        def log_message(self, fmt, *args):
+            print("%s - %s" % (self.address_string(), fmt % args))
+
+        def do_GET(self):
+            self.handle_request("GET")
+
+        def do_POST(self):
+            self.handle_request("POST")
+
+        # -------------------------------------------------- 响应工具
+
+        def send_json(self, payload, status=200):
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def read_json(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            if length <= 0 or length > MAX_BODY:
+                return None
+            raw = self.rfile.read(length)
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                return None
+            return data if isinstance(data, dict) else None
+
+        def check_pin(self, pin):
+            if pin is None:
+                return False
+            return hmac.compare_digest(str(pin), str(self.cfg.parent_pin))
+
+        # -------------------------------------------------- 路由
+
+        def handle_request(self, method):
+            parsed = urllib.parse.urlsplit(self.path)
+            path = parsed.path
+            query = urllib.parse.parse_qs(parsed.query)
+            try:
+                if path.startswith("/api/"):
+                    self.handle_api(method, path, query)
+                elif method == "GET":
+                    self.serve_static(path)
+                else:
+                    self.send_json({"error": "not found"}, 404)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception:
+                traceback.print_exc()
+                try:
+                    self.send_json({"error": "服务器出错了"}, 500)
+                except Exception:
+                    pass
+
+        def handle_api(self, method, path, query):
+            cfg = self.cfg
+            conn = db.connect(cfg.db_path)
+            try:
+                if method == "GET" and path == "/api/health":
+                    return self.send_json({"ok": True})
+
+                if method == "GET" and path == "/api/today":
+                    day = service.today()
+                    service.backup_if_needed(conn, cfg.data_dir, day)
+                    return self.send_json(service.get_today(conn, day))
+
+                if method == "POST" and path == "/api/submit":
+                    data = self.read_json()
+                    if data is None:
+                        return self.send_json({"error": "请求格式不对"}, 400)
+                    answers = data.get("answers")
+                    if not isinstance(answers, dict):
+                        return self.send_json({"error": "缺少答案"}, 400)
+                    return self.send_json(service.submit(conn, service.today(), answers))
+
+                if method == "GET" and path == "/api/history":
+                    month = (query.get("month") or [service.today()[:7]])[0]
+                    if not _valid_month(month):
+                        return self.send_json({"error": "月份格式应为 YYYY-MM"}, 400)
+                    return self.send_json(service.get_history(conn, month, service.today()))
+
+                if method == "GET" and path == "/api/parent/settings":
+                    if not self.check_pin(self.headers.get("X-Parent-Pin")):
+                        return self.send_json({"error": "密码不对"}, 403)
+                    return self.send_json(service.get_parent_settings(conn))
+
+                if method == "POST" and path == "/api/parent/settings":
+                    data = self.read_json() or {}
+                    if not self.check_pin(data.get("pin")):
+                        return self.send_json({"error": "密码不对"}, 403)
+                    math_level = _level(data.get("math_level"))
+                    sudoku_level = _level(data.get("sudoku_level"))
+                    if math_level is None or sudoku_level is None:
+                        return self.send_json({"error": "难度取值应为 1-3"}, 400)
+                    service.update_parent_settings(conn, math_level, sudoku_level)
+                    return self.send_json(service.get_parent_settings(conn))
+
+                if method == "POST" and path == "/api/parent/reset-today":
+                    data = self.read_json() or {}
+                    if not self.check_pin(data.get("pin")):
+                        return self.send_json({"error": "密码不对"}, 403)
+                    service.reset_day(conn, service.today())
+                    return self.send_json({"ok": True})
+
+                return self.send_json({"error": "not found"}, 404)
+            finally:
+                conn.close()
+
+        # -------------------------------------------------- 静态文件
+
+        def serve_static(self, path):
+            if path == "/":
+                path = "/index.html"
+            rel = urllib.parse.unquote(path).lstrip("/")
+            base = os.path.realpath(self.cfg.frontend_dir)
+            full = os.path.realpath(os.path.join(base, rel))
+            if full != base and not full.startswith(base + os.sep):
+                return self.send_json({"error": "not found"}, 404)
+            if not os.path.isfile(full):
+                return self.send_json({"error": "not found"}, 404)
+            ext = os.path.splitext(full)[1].lower()
+            with open(full, "rb") as fh:
+                body = fh.read()
+            self.send_response(200)
+            self.send_header("Content-Type", MIME.get(ext, "application/octet-stream"))
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+
+    return ThreadingHTTPServer((config.host, config.port), Handler)
+
+
+def _valid_month(value):
+    try:
+        dt.datetime.strptime(value, "%Y-%m")
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _level(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        level = int(value)
+    except (TypeError, ValueError):
+        return None
+    return level if 1 <= level <= 3 else None
