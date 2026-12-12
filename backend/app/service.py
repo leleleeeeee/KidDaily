@@ -18,6 +18,7 @@ from .generators import literacy, math_gen, sudoku
 MATH_PER_PAGE = 6
 SUDOKU_PER_PAGE = 1
 LITERACY_PER_PAGE = 4
+WEEKEND_LITERACY_PER_PAGE = 8
 WEEKEND_MATH_PAGES = 3
 WEEKEND_SUDOKU_PAGES = 2
 BACKUP_KEEP = 30
@@ -124,7 +125,8 @@ def _create_page(conn, day, kind, seq, bonus, rng, math_level, sudoku_level, cre
                 created,
             )
     else:
-        for index, (prompt, answer) in enumerate(literacy.generate_items(rng, LITERACY_PER_PAGE), 1):
+        count = WEEKEND_LITERACY_PER_PAGE if bonus else LITERACY_PER_PAGE
+        for index, (prompt, answer) in enumerate(literacy.generate_items(rng, count), 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
 
 

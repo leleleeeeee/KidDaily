@@ -51,7 +51,7 @@ class ServiceTest(unittest.TestCase):
         counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
         self.assertEqual(counts["math"], 18)
         self.assertEqual(counts["sudoku"], 2)
-        self.assertEqual(counts["literacy"], 4)
+        self.assertEqual(counts["literacy"], 8)
 
     def test_weekday_plan_is_single_page(self):
         service.ensure_day(self.conn, WEEKDAY)
