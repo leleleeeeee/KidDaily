@@ -150,6 +150,7 @@
     renderPage();
     renderActions();
     renderKeypadForPage();
+    autoFit();
   }
 
   function renderAll() {
@@ -163,6 +164,7 @@
     renderPage();
     renderActions();
     renderKeypadForPage();
+    autoFit();
   }
 
   function renderStrip() {
@@ -1218,6 +1220,32 @@
     document.body.appendChild(updateBanner);
   }
 
+  // ------------------------------------------------------------ 自适应密度
+
+  var fitKey = null;
+
+  function autoFit() {
+    if (!state.today || !document.body.classList.contains('today-view')) {
+      return;
+    }
+    var key = state.viewPageId + ':' + window.innerWidth + 'x' + window.innerHeight +
+      ':' + (window.HANZI_DATA ? 1 : 0);
+    if (key === fitKey) {
+      return;
+    }
+    fitKey = key;
+    document.body.classList.remove('density-1', 'density-2');
+    var doc = document.documentElement;
+    if (doc.scrollHeight <= window.innerHeight) {
+      return;
+    }
+    document.body.classList.add('density-1');
+    if (doc.scrollHeight <= window.innerHeight) {
+      return;
+    }
+    document.body.classList.add('density-2');
+  }
+
   // ------------------------------------------------------------ 提示
 
   var toastTimer = null;
@@ -1272,6 +1300,14 @@
       if (event.target === $('char-modal')) {
         closeCharModal();
       }
+    });
+    window.addEventListener('resize', function () {
+      fitKey = null;
+      autoFit();
+    });
+    window.addEventListener('orientationchange', function () {
+      fitKey = null;
+      setTimeout(autoFit, 200);
     });
     loadToday().catch(function (err) {
       toast('加载失败：' + err.message);
