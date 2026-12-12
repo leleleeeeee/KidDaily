@@ -458,8 +458,11 @@
   }
 
   function speakerButton(label, handler) {
-    var btn = el('button', 'speaker', label);
+    var btn = el('button', 'speaker');
     btn.type = 'button';
+    btn.appendChild(el('span', 'speaker-icon', '🔊'));
+    btn.appendChild(el('span', 'speaker-lang', label));
+    btn.title = label === '粤' ? '粤语' : '普通话';
     btn.addEventListener('click', handler);
     return btn;
   }

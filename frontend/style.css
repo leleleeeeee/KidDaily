@@ -744,14 +744,27 @@ body.other-view .keypad {
 }
 
 .speaker {
-  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
   font-weight: 600;
   margin-left: 8px;
-  min-width: 44px;
+  min-width: 58px;
   height: 44px;
+  padding: 0 10px;
   border-radius: 22px;
   background: #eef3ff;
   color: #3b6ae0;
+}
+
+.speaker-icon {
+  font-size: 18px;
+  margin-right: 3px;
+}
+
+.speaker-lang {
+  font-size: 14px;
 }
 
 .speaker.disabled {
@@ -878,10 +891,19 @@ body.today-view.hide-keypad main {
   }
 
   .speaker {
-    min-width: 36px;
+    min-width: 48px;
     height: 36px;
-    font-size: 15px;
+    font-size: 13px;
     margin-left: 6px;
+    padding: 0 8px;
+  }
+
+  .speaker-icon {
+    font-size: 15px;
+  }
+
+  .speaker-lang {
+    font-size: 12px;
   }
 
   .word-chip {
