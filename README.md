@@ -120,6 +120,27 @@ KidDaily/
 └─ README.md
 ```
 
+## NAS 部署（拉取镜像）
+
+镜像由 GitHub Actions 在每次推送 `main` 时自动构建并推送到 GHCR（`.github/workflows/docker.yml`）。
+
+1. 在 NAS 上登录镜像仓库（私有镜像需要；用 GitHub personal access token，勾选 `read:packages`）：
+   ```bash
+   docker login ghcr.io -u <GitHub 用户名>
+   ```
+2. 把 `docker-compose.nas.yml` 放到 NAS 上的目录（`data/` 会保留打卡记录），在绿联 Docker 的 Compose 项目里导入并启动，或 SSH 执行：
+   ```bash
+   docker compose -f docker-compose.nas.yml up -d
+   ```
+3. 更新镜像：
+   ```bash
+   docker compose -f docker-compose.nas.yml pull
+   docker compose -f docker-compose.nas.yml up -d
+   ```
+   文件里的 watchtower 服务会每小时检查一次新镜像并自动重建容器，也可以完全交给它。
+
+如果希望匿名拉取镜像，可把 GitHub 仓库和 GHCR 包都设为公开（Package settings → Change visibility）。
+
 ## 第三方数据
 
 笔顺数据来自 [Make Me a Hanzi](https://github.com/skishore/makemeahanzi)，经 [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) 打包；字形源自 Arphic 字体，使用 Arphic Public License。许可证全文见 `licenses/ARPHICPL.TXT`。字表扩充后可用 `scripts/build_hanzi_data.py` 重新生成。

@@ -1,0 +1,23 @@
+# 绿联 NAS 部署：从 GHCR 拉取镜像，不依赖本机源码
+services:
+  kiddaily:
+    image: ghcr.io/leleleeeeee/kiddaily:latest
+    container_name: kiddaily
+    ports:
+      - "8080:8080"
+    environment:
+      - TZ=Asia/Shanghai
+      - PARENT_PIN=1234
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    pull_policy: always
+
+  # 每小时检查一次新镜像，有更新时自动重建 kiddaily
+  watchtower:
+    image: containrrr/watchtower
+    container_name: kiddaily-watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --interval 3600 kiddaily
+    restart: unless-stopped
