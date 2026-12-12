@@ -195,6 +195,48 @@ class ServiceTest(unittest.TestCase):
             self.assertIn("words", item["prompt"])
             self.assertGreaterEqual(len(item["prompt"]["words"]), 2)
 
+    def test_checkin_is_not_overwritten(self):
+        service.ensure_day(self.conn, WEEKEND)
+        pages = self._pages(WEEKEND)
+        for page in pages[:-1]:
+            self._pass_page(WEEKEND, page["id"])
+        last = pages[-1]
+        first = service.submit_page(self.conn, WEEKEND, last["id"], {})
+        self.assertTrue(first["checkin"]["newly_passed"])
+        stars = first["checkin"]["stars"]
+
+        # 再次访问、再次提交都不应改变已完成记录
+        service.ensure_day(self.conn, WEEKEND)
+        service.get_today(self.conn, WEEKEND)
+        again = service.submit_page(self.conn, WEEKEND, last["id"], {})
+        self.assertFalse(again["checkin"]["newly_passed"])
+        self.assertEqual(again["checkin"]["stars"], stars)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM checkins").fetchone()[0], 1)
+
+    def test_completed_literacy_page_is_not_healed(self):
+        service.update_parent_settings(
+            self.conn, weekday_plan=[{"kind": "chinese", "level": "literacy", "count": 8}]
+        )
+        service.ensure_day(self.conn, WEEKDAY)
+        page = self._pages(WEEKDAY)[0]
+        service.submit_page(self.conn, WEEKDAY, page["id"], {})
+
+        # 人为制造“旧数据”：已完成的页面不应被自动改写
+        rows = self.conn.execute(
+            "SELECT id FROM questions WHERE page_id = ? ORDER BY seq", (page["id"],)
+        ).fetchall()
+        for row in rows[2:]:
+            self.conn.execute("DELETE FROM questions WHERE id = ?", (row["id"],))
+        self.conn.execute(
+            "UPDATE questions SET prompt = ? WHERE page_id = ?",
+            (json.dumps({"char": "人"}), page["id"]),
+        )
+        self.conn.commit()
+
+        today = service.get_today(self.conn, WEEKDAY)
+        self.assertEqual(len(today["pages"][0]["items"]), 2)
+        self.assertTrue(today["pages"][0]["passed"])
+
     def test_clear_history_keeps_settings(self):
         service.update_parent_settings(
             self.conn, weekend_plan=[{"kind": "math", "level": "1", "count": 4}]

@@ -221,6 +221,15 @@ def _heal_literacy_pages(conn, day):
         rows = conn.execute("SELECT prompt FROM questions WHERE page_id = ?", (page["id"],)).fetchall()
         if len(rows) == target and all("words" in json.loads(r["prompt"]) for r in rows):
             continue
+        # 写入前再确认一次，避免和「完成本页」的请求竞争
+        guard = conn.execute(
+            "SELECT 1 FROM page_completions WHERE page_id = ? "
+            "UNION ALL SELECT 1 FROM attempts WHERE question_id IN "
+            "(SELECT id FROM questions WHERE page_id = ?) LIMIT 1",
+            (page["id"], page["id"]),
+        ).fetchone()
+        if guard:
+            continue
         conn.execute("DELETE FROM questions WHERE page_id = ?", (page["id"],))
         for index, (prompt, answer) in enumerate(literacy.generate_items(rng, target), 1):
             _insert_question(conn, page["id"], day, "literacy", index, 1, prompt, answer, created)
