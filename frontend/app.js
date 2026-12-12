@@ -373,30 +373,41 @@
 
   function renderLiteracyPage(page) {
     var list = el('div', 'literacy-list');
+    var canSpeak = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+    var mandarin = canSpeak ? findVoice(['zh-cn', 'zh-hans', 'cmn']) : null;
+    var cantonese = canSpeak ? findVoice(['yue', 'zh-hk']) : null;
     page.items.forEach(function (q) {
       var char = q.prompt.char;
       var card = el('div', 'literacy-card');
       var head = el('div', 'literacy-head');
       var main = el('div', 'literacy-main');
       main.appendChild(el('div', 'literacy-char', char));
-      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-        var speaker = el('button', 'speaker', '🔊');
-        speaker.type = 'button';
-        speaker.addEventListener('click', function () {
-          speak(char);
-        });
-        main.appendChild(speaker);
+      if (mandarin) {
+        main.appendChild(speakerButton('普', function () {
+          speak(char, mandarin);
+        }));
+      }
+      if (cantonese) {
+        main.appendChild(speakerButton('粤', function () {
+          speak(char, cantonese);
+        }));
       }
       head.appendChild(main);
       var data = window.HANZI_DATA && window.HANZI_DATA[char];
       head.appendChild(el('div', 'literacy-label', data ? data.strokes.length + ' 画' : ''));
       card.appendChild(head);
 
+      var words = el('div', 'word-list');
+      q.prompt.words.forEach(function (word) {
+        words.appendChild(el('span', 'word-chip', word));
+      });
+      card.appendChild(words);
+
       var box = el('div', 'stroke-box');
       card.appendChild(box);
       drawStrokeOrder(box, char);
 
-      var replay = el('button', 'replay', '再看一遍笔顺');
+      var replay = el('button', 'replay', '笔顺');
       replay.type = 'button';
       replay.addEventListener('click', function () {
         playStrokes(box);
@@ -404,6 +415,9 @@
       card.appendChild(replay);
       list.appendChild(card);
     });
+    if (canSpeak && !cantonese) {
+      list.appendChild(el('div', 'voice-note', '本机未安装粤语语音，粤语发音暂不可用'));
+    }
     $('page-container').appendChild(list);
     if (!window.HANZI_DATA) {
       ensureHanziData(function () {
@@ -412,12 +426,45 @@
     }
   }
 
-  function speak(text) {
+  function speakerButton(label, handler) {
+    var btn = el('button', 'speaker', label);
+    btn.type = 'button';
+    btn.addEventListener('click', handler);
+    return btn;
+  }
+
+  var voices = [];
+
+  function refreshVoices() {
+    if (!window.speechSynthesis) {
+      return;
+    }
+    voices = window.speechSynthesis.getVoices() || [];
+  }
+
+  function findVoice(prefixes) {
+    for (var i = 0; i < voices.length; i++) {
+      var lang = (voices[i].lang || '').toLowerCase();
+      for (var j = 0; j < prefixes.length; j++) {
+        if (lang.indexOf(prefixes[j]) === 0) {
+          return voices[i];
+        }
+      }
+    }
+    return null;
+  }
+
+  function speak(text, voice) {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       return;
     }
     var utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'zh-CN';
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = 'zh-CN';
+    }
     utterance.rate = 0.8;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
@@ -944,6 +991,16 @@
     bindTabs();
     bindCalendar();
     bindParent();
+    refreshVoices();
+    if (window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = function () {
+        refreshVoices();
+        var page = currentPage();
+        if (page && page.kind === 'literacy') {
+          refresh();
+        }
+      };
+    }
     $('submit-btn').addEventListener('click', submitPage);
     $('next-btn').addEventListener('click', function () {
       loadToday().catch(function (err) {

@@ -45,11 +45,11 @@ class ServiceTest(unittest.TestCase):
         pages = self._pages(WEEKEND)
         self.assertEqual(
             [p["kind"] for p in pages],
-            ["math", "math", "math", "sudoku", "sudoku", "literacy"],
+            ["math", "math", "sudoku", "sudoku", "literacy"],
         )
-        self.assertEqual([bool(p["bonus"]) for p in pages], [False] * 5 + [True])
+        self.assertEqual([bool(p["bonus"]) for p in pages], [False] * 4 + [True])
         counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
-        self.assertEqual(counts["math"], 18)
+        self.assertEqual(counts["math"], 12)
         self.assertEqual(counts["sudoku"], 2)
         self.assertEqual(counts["literacy"], 8)
 
@@ -147,7 +147,7 @@ class ServiceTest(unittest.TestCase):
         old_ids = {r["id"] for r in self.conn.execute("SELECT id FROM pages")}
         service.reset_day(self.conn, WEEKEND)
         new_ids = {r["id"] for r in self.conn.execute("SELECT id FROM pages")}
-        self.assertEqual(len(new_ids), 6)
+        self.assertEqual(len(new_ids), 5)
         self.assertNotEqual(old_ids, new_ids)
 
     def test_settings_round_trip(self):

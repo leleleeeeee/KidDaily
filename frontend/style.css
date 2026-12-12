@@ -719,9 +719,39 @@ body.other-view .keypad {
 }
 
 .speaker {
-  font-size: 24px;
-  margin-left: 10px;
-  padding: 4px 8px;
+  font-size: 18px;
+  font-weight: 600;
+  margin-left: 8px;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  background: #eef3ff;
+  color: #3b6ae0;
+}
+
+.word-list {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 6px 0 2px;
+}
+
+.word-chip {
+  font-size: 18px;
+  background: #f1f4f9;
+  color: #4b5563;
+  border-radius: 10px;
+  padding: 4px 10px;
+  margin: 3px;
+}
+
+.voice-note {
+  width: 100%;
+  text-align: center;
+  font-size: 14px;
+  color: #9ca3af;
+  margin: 8px 0;
 }
 
 .stroke-box {
