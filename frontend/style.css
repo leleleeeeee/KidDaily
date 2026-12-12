@@ -692,22 +692,6 @@ body.other-view .keypad {
   box-shadow: 0 0 0 3px rgba(74, 124, 246, 0.35);
 }
 
-.page-chip.bonus {
-  background: #fff3d6;
-  color: #b45309;
-  padding: 0 14px;
-}
-
-.page-chip.bonus.current {
-  background: #f59f00;
-  color: #ffffff;
-}
-
-.page-chip.bonus.passed {
-  background: #d3f9d8;
-  color: #2b8a3e;
-}
-
 .page-count {
   margin-left: auto;
   margin-right: 4px;

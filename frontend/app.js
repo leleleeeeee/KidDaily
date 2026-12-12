@@ -191,10 +191,10 @@
       }
     });
     if (bonus) {
-      var bonusChip = el('div', 'page-chip bonus', '识字');
+      var bonusChip = el('div', 'page-chip', String(required.length + 1));
       if (bonus.passed) {
         bonusChip.classList.add('passed');
-        bonusChip.textContent = '识字 ✓';
+        bonusChip.textContent = '✓';
       } else if (bonus.id === state.currentPageId) {
         bonusChip.classList.add('current');
       }
