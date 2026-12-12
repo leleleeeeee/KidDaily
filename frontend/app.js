@@ -410,10 +410,10 @@
       main.appendChild(el('div', 'literacy-char', char));
       if (canSpeak) {
         main.appendChild(speakerButton('普', function () {
-          speak(char, mandarin);
+          speakLiteracy(q.prompt, mandarin);
         }));
         var yueButton = speakerButton('粤', function () {
-          speak(char, cantonese);
+          speakLiteracy(q.prompt, cantonese);
         });
         if (!cantonese) {
           yueButton.disabled = true;
@@ -485,6 +485,14 @@
     return null;
   }
 
+  function speakLiteracy(prompt, voice) {
+    var text = prompt.char + '。';
+    if (prompt.words && prompt.words.length) {
+      text += prompt.words.join('，');
+    }
+    speak(text, voice);
+  }
+
   function speak(text, voice) {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       return;
@@ -496,7 +504,8 @@
     } else {
       utterance.lang = 'zh-CN';
     }
-    utterance.rate = 0.8;
+    // 放慢语速，方便小朋友跟读
+    utterance.rate = 0.65;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   }
