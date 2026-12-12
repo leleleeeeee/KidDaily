@@ -65,6 +65,10 @@ python -m unittest discover -s tests -v
 | `PARENT_PIN` | `1234` | 家长设置密码 |
 | `TZ` | 系统时区 | 建议容器内设为 `Asia/Shanghai` |
 
+## 更新与缓存
+
+前端资源带自动版本号，`index.html` 不缓存，正常情况下刷新即可看到新版本。若 iPad 上仍是旧页面（Safari 偶发强缓存），打开一次 `http://<NAS-IP>:8080/?v=1`，或在 Safari 设置里清除一次网站数据即可。
+
 ## 目录结构
 
 ```

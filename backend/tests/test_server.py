@@ -129,6 +129,28 @@ class ServerTest(unittest.TestCase):
                 self.assertEqual(resp.status, 200)
                 self.assertIn(needle, resp.read().decode("utf-8"))
 
+    def test_html_is_not_cached_and_assets_are_versioned(self):
+        with urllib.request.urlopen(self.base + "/") as resp:
+            html = resp.read().decode("utf-8")
+            self.assertEqual(resp.headers.get("Cache-Control"), "no-store, must-revalidate")
+        self.assertNotIn("__ASSET_VERSION__", html)
+        self.assertIn("app.js?v=", html)
+
+    def test_assets_support_etag(self):
+        with urllib.request.urlopen(self.base + "/app.js") as resp:
+            etag = resp.headers.get("ETag")
+            self.assertTrue(etag)
+            self.assertEqual(resp.headers.get("Cache-Control"), "no-cache")
+        req = urllib.request.Request(self.base + "/app.js", headers={"If-None-Match": etag})
+        try:
+            urllib.request.urlopen(req)
+            self.fail("应当返回 304")
+        except urllib.error.HTTPError as exc:
+            try:
+                self.assertEqual(exc.code, 304)
+            finally:
+                exc.close()
+
     def test_bad_month_rejected(self):
         status, _ = self._request("GET", "/api/history?month=2026-13")
         self.assertEqual(status, 400)

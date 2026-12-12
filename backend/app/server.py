@@ -165,10 +165,27 @@ def create_server(config):
             ext = os.path.splitext(full)[1].lower()
             with open(full, "rb") as fh:
                 body = fh.read()
+            is_html = ext == ".html"
+            if is_html:
+                # 版本号随资源文件变化，HTML 本身不缓存，避免 iPad 拿到旧前端
+                body = body.replace(b"__ASSET_VERSION__", _asset_version(base).encode("ascii"))
+
+            stat = os.stat(full)
+            etag = '"%x-%x"' % (int(stat.st_mtime), stat.st_size)
+            if not is_html and self.headers.get("If-None-Match") == etag:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.end_headers()
+                return
+
             self.send_response(200)
             self.send_header("Content-Type", MIME.get(ext, "application/octet-stream"))
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-cache")
+            if is_html:
+                self.send_header("Cache-Control", "no-store, must-revalidate")
+            else:
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("ETag", etag)
             self.end_headers()
             self.wfile.write(body)
 
@@ -181,6 +198,16 @@ def _valid_month(value):
     except (TypeError, ValueError):
         return False
     return True
+
+
+def _asset_version(frontend_dir):
+    latest = 0
+    for name in ("app.js", "style.css", "hanzi-data.js"):
+        try:
+            latest = max(latest, int(os.path.getmtime(os.path.join(frontend_dir, name))))
+        except OSError:
+            pass
+    return str(latest)
 
 
 def _level(value):
