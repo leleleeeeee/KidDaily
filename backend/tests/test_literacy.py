@@ -5,37 +5,23 @@ from app.generators import literacy
 
 
 class LiteracyTest(unittest.TestCase):
-    def test_bank_is_consistent(self):
-        chars = [entry["char"] for entry in literacy.CHAR_BANK]
-        self.assertEqual(len(chars), len(set(chars)))
-        for entry in literacy.CHAR_BANK:
-            self.assertTrue(entry["pinyin"])
-            self.assertNotIn(" ", entry["pinyin"])
+    def test_bank_is_large_and_unique(self):
+        self.assertGreaterEqual(len(literacy.CHAR_BANK), 250)
+        self.assertEqual(len(literacy.CHAR_BANK), len(set(literacy.CHAR_BANK)))
 
-    def test_generate_items_are_unambiguous(self):
+    def test_generate_items(self):
         rng = random.Random(7)
-        for _ in range(300):
-            items = literacy.generate_items(rng, 6)
-            self.assertEqual(len(items), 6)
-            types = set()
+        for _ in range(200):
+            items = literacy.generate_items(rng, literacy.PER_PAGE)
+            self.assertEqual(len(items), literacy.PER_PAGE)
+            chars = [prompt["char"] for prompt, _ in items]
+            self.assertEqual(len(chars), len(set(chars)))
             for prompt, answer in items:
-                types.add(prompt["type"])
-                options = prompt["options"]
-                self.assertEqual(len(options), literacy.OPTIONS)
-                self.assertEqual(len(options), len(set(options)))
-                self.assertIn(answer["value"], options)
-                if prompt["type"] == "pinyin_to_char":
-                    for option in options:
-                        if option == answer["value"]:
-                            continue
-                        self.assertNotEqual(literacy.BY_CHAR[option]["pinyin"], prompt["pinyin"])
-                else:
-                    self.assertEqual(literacy.BY_CHAR[prompt["char"]]["pinyin"], answer["value"])
-            self.assertEqual(types, {"char_to_pinyin", "pinyin_to_char"})
+                self.assertEqual(prompt["char"], answer["value"])
 
     def test_deterministic_with_seed(self):
-        first = literacy.generate_items(random.Random("seed"), 6)
-        second = literacy.generate_items(random.Random("seed"), 6)
+        first = literacy.generate_items(random.Random("seed"))
+        second = literacy.generate_items(random.Random("seed"))
         self.assertEqual(first, second)
 
 

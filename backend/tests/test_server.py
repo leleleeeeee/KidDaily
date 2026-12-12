@@ -62,17 +62,7 @@ class ServerTest(unittest.TestCase):
                 )
             elif q["kind"] == "sudoku":
                 answers[str(q["id"])] = sudoku.solve(q["prompt"]["puzzle"])
-            else:
-                prompt = q["prompt"]
-                if prompt["type"] == "char_to_pinyin":
-                    answers[str(q["id"])] = literacy.BY_CHAR[prompt["char"]]["pinyin"]
-                else:
-                    matches = [
-                        option for option in prompt["options"]
-                        if literacy.BY_CHAR[option]["pinyin"] == prompt["pinyin"]
-                    ]
-                    self.assertEqual(len(matches), 1)
-                    answers[str(q["id"])] = matches[0]
+            # 识字页由孩子写完确认，无需答案
         return answers
 
     def test_today_and_full_checkin_flow(self):
@@ -122,8 +112,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["math_level"], 2)
         self.assertEqual(data["sudoku_level"], 1)
-        self.assertEqual(data["math_per_page"], 5)
-        self.assertEqual(data["literacy_per_page"], 6)
+        self.assertEqual(data["math_per_page"], 6)
+        self.assertEqual(data["literacy_per_page"], 4)
 
         status, data = self._request(
             "POST", "/api/parent/settings",

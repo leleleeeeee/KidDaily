@@ -49,9 +49,9 @@ class ServiceTest(unittest.TestCase):
         )
         self.assertEqual([bool(p["bonus"]) for p in pages], [False] * 5 + [True])
         counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
-        self.assertEqual(counts["math"], 15)
+        self.assertEqual(counts["math"], 18)
         self.assertEqual(counts["sudoku"], 2)
-        self.assertEqual(counts["literacy"], 6)
+        self.assertEqual(counts["literacy"], 4)
 
     def test_weekday_plan_is_single_page(self):
         service.ensure_day(self.conn, WEEKDAY)
@@ -94,19 +94,31 @@ class ServiceTest(unittest.TestCase):
 
     def test_checkin_after_all_required_pages(self):
         service.ensure_day(self.conn, WEEKEND)
-        pages = [p for p in self._pages(WEEKEND) if not p["bonus"]]
-        self._pass_pages(WEEKEND, pages[:-1])
+        pages = self._pages(WEEKEND)
+        required = [p for p in pages if not p["bonus"]]
+        bonus = [p for p in pages if p["bonus"]][0]
+
+        # 打卡前识字加餐页是锁定的
+        with self.assertRaises(service.PageLocked):
+            service.submit_page(self.conn, WEEKEND, bonus["id"], {})
+
+        self._pass_pages(WEEKEND, required[:-1])
         self.assertFalse(service.get_checkin(self.conn, WEEKEND)["passed"])
 
-        last = pages[-1]
+        last = required[-1]
         result = service.submit_page(self.conn, WEEKEND, last["id"], self._page_answers(last["id"]))
         self.assertTrue(result["checkin"]["newly_passed"])
         self.assertTrue(result["checkin"]["passed"])
 
         today = service.get_today(self.conn, WEEKEND)
-        bonus = [p for p in today["pages"] if p["bonus"]][0]
-        self.assertTrue(bonus["unlocked"])
-        self.assertEqual(today["current_page_id"], bonus["id"])
+        bonus_today = [p for p in today["pages"] if p["bonus"]][0]
+        self.assertTrue(bonus_today["unlocked"])
+        self.assertEqual(today["current_page_id"], bonus_today["id"])
+
+        # 识字页由孩子写完确认，不需要答案
+        result = service.submit_page(self.conn, WEEKEND, bonus["id"], {})
+        self.assertTrue(result["page_passed"])
+        self.assertIsNone(service.get_today(self.conn, WEEKEND)["current_page_id"])
 
     def test_wrong_answer_reduces_stars(self):
         service.ensure_day(self.conn, WEEKDAY)

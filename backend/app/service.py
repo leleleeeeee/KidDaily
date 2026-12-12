@@ -15,9 +15,9 @@ import sqlite3
 
 from .generators import literacy, math_gen, sudoku
 
-MATH_PER_PAGE = 5
+MATH_PER_PAGE = 6
 SUDOKU_PER_PAGE = 1
-LITERACY_PER_PAGE = 6
+LITERACY_PER_PAGE = 4
 WEEKEND_MATH_PAGES = 3
 WEEKEND_SUDOKU_PAGES = 2
 BACKUP_KEEP = 30
@@ -149,7 +149,18 @@ def _is_solved(conn, question_id):
     return row is not None
 
 
+def _page_completed(conn, page_id):
+    return conn.execute(
+        "SELECT 1 FROM page_completions WHERE page_id = ?", (page_id,)
+    ).fetchone() is not None
+
+
 def _page_passed(conn, page_id):
+    page = conn.execute("SELECT kind FROM pages WHERE id = ?", (page_id,)).fetchone()
+    if not page:
+        return False
+    if page["kind"] == "literacy":
+        return _page_completed(conn, page_id)
     rows = conn.execute("SELECT id FROM questions WHERE page_id = ?", (page_id,)).fetchall()
     return bool(rows) and all(_is_solved(conn, row["id"]) for row in rows)
 
@@ -179,16 +190,22 @@ def get_today(conn, day):
         questions = conn.execute(
             "SELECT * FROM questions WHERE page_id = ? ORDER BY seq", (page["id"],)
         ).fetchall()
+        is_literacy = page["kind"] == "literacy"
+        completed = is_literacy and _page_completed(conn, page["id"])
         items = []
         solved_count = 0
         for q in questions:
-            solved = _is_solved(conn, q["id"])
+            if is_literacy:
+                solved = completed
+                wrong = 0
+            else:
+                solved = _is_solved(conn, q["id"])
+                wrong = conn.execute(
+                    "SELECT COUNT(*) AS c FROM attempts WHERE question_id = ? AND is_correct = 0",
+                    (q["id"],),
+                ).fetchone()["c"]
             if solved:
                 solved_count += 1
-            wrong = conn.execute(
-                "SELECT COUNT(*) AS c FROM attempts WHERE question_id = ? AND is_correct = 0",
-                (q["id"],),
-            ).fetchone()["c"]
             item = {
                 "id": q["id"],
                 "kind": q["kind"],
@@ -199,11 +216,12 @@ def get_today(conn, day):
             }
             if solved and q["kind"] == "sudoku":
                 item["solution"] = json.loads(q["answer"])["solution"]
-            if solved and q["kind"] == "literacy":
-                item["solved_answer"] = json.loads(q["answer"])["value"]
             items.append(item)
 
-        passed = bool(questions) and solved_count == len(questions)
+        if is_literacy:
+            passed = completed
+        else:
+            passed = bool(questions) and solved_count == len(questions)
         if page["bonus"]:
             unlocked = checkin["passed"]
         else:
@@ -278,21 +296,28 @@ def submit_page(conn, day, page_id, answers):
     ).fetchall()
     created = dt.datetime.now().isoformat(timespec="seconds")
     results = []
-    for q in questions:
-        if _is_solved(conn, q["id"]):
-            results.append({"id": q["id"], "kind": q["kind"], "correct": True, "locked": True})
-            continue
-        key = str(q["id"])
-        if key not in answers:
-            results.append({"id": q["id"], "kind": q["kind"], "correct": False, "missing": True})
-            continue
-        raw = answers[key]
-        correct = _evaluate(q, raw)
+    if page["kind"] == "literacy":
+        # 写字无法自动判分：由孩子写完确认，记录本页完成
         conn.execute(
-            "INSERT INTO attempts(question_id, answer, is_correct, created_at) VALUES (?, ?, ?, ?)",
-            (q["id"], json.dumps(raw, ensure_ascii=False), 1 if correct else 0, created),
+            "INSERT OR IGNORE INTO page_completions(page_id, completed_at) VALUES (?, ?)",
+            (page_id, created),
         )
-        results.append({"id": q["id"], "kind": q["kind"], "correct": correct})
+    else:
+        for q in questions:
+            if _is_solved(conn, q["id"]):
+                results.append({"id": q["id"], "kind": q["kind"], "correct": True, "locked": True})
+                continue
+            key = str(q["id"])
+            if key not in answers:
+                results.append({"id": q["id"], "kind": q["kind"], "correct": False, "missing": True})
+                continue
+            raw = answers[key]
+            correct = _evaluate(q, raw)
+            conn.execute(
+                "INSERT INTO attempts(question_id, answer, is_correct, created_at) VALUES (?, ?, ?, ?)",
+                (q["id"], json.dumps(raw, ensure_ascii=False), 1 if correct else 0, created),
+            )
+            results.append({"id": q["id"], "kind": q["kind"], "correct": correct})
     conn.commit()
 
     page_passed = _page_passed(conn, page_id)

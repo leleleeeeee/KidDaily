@@ -677,26 +677,28 @@ body.other-view .keypad {
 /* ---------------------------------------------------------- 识字 */
 
 .literacy-list {
+  display: flex;
+  flex-wrap: wrap;
   margin: 0 -6px;
 }
 
 .literacy-card {
+  width: calc(50% - 12px);
+  margin: 6px;
   background: #ffffff;
   border-radius: 16px;
-  margin: 6px;
-  padding: 12px 16px;
+  padding: 12px 16px 14px;
   box-shadow: 0 2px 4px rgba(47, 53, 66, 0.06);
-}
-
-.literacy-card.solved {
-  background: #ecf9ee;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .literacy-head {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
 }
 
 .literacy-main {
@@ -705,16 +707,10 @@ body.other-view .keypad {
 }
 
 .literacy-char {
-  font-size: 56px;
+  font-size: 52px;
   font-weight: 700;
   line-height: 1.1;
   color: #374151;
-}
-
-.literacy-pinyin {
-  font-size: 40px;
-  font-weight: 700;
-  color: #4a7cf6;
 }
 
 .literacy-label {
@@ -723,38 +719,44 @@ body.other-view .keypad {
 }
 
 .speaker {
-  font-size: 26px;
-  margin-left: 12px;
+  font-size: 24px;
+  margin-left: 10px;
   padding: 4px 8px;
 }
 
-.literacy-options {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0 -4px;
+.stroke-box {
+  width: 150px;
+  height: 150px;
+  margin: 4px auto 2px;
 }
 
-.option {
-  width: calc(33.333% - 8px);
-  margin: 4px;
-  min-height: 60px;
-  border-radius: 12px;
+.stroke-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stroke-path {
+  fill: #e5eaf2;
+  transition: fill 0.15s;
+}
+
+.stroke-path.played {
+  fill: #374151;
+}
+
+.replay {
+  font-size: 15px;
+  color: #4a7cf6;
   background: #f1f4f9;
-  font-size: 26px;
-  font-weight: 600;
-  color: #374151;
+  padding: 7px 12px;
+  border-radius: 10px;
 }
 
-.option.selected {
-  background: #dbe7ff;
-  border: 2px solid #4a7cf6;
-  color: #1d4ed8;
-}
-
-.option.correct {
-  background: #d3f9d8;
-  border: 2px solid #51cf66;
-  color: #2b8a3e;
+@media (max-width: 640px) {
+  .literacy-card {
+    width: calc(100% - 12px);
+  }
 }
 
 /* ---------------------------------------------------------- 完成卡片 */

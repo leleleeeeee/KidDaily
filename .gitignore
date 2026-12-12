@@ -9,6 +9,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+# 前端依赖（仅生成笔顺数据时使用）
+node_modules/
+
 # 系统/编辑器
 .DS_Store
 Thumbs.db

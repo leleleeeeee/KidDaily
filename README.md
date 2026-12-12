@@ -7,13 +7,13 @@
 ## 功能
 
 - **每日任务（按星期自动安排）**：
-  - 周末：3 页数学（每页 5 题）+ 2 页数独（每页 1 盘），全部通过后打卡，打卡后解锁一页「认字识字」加餐。
+  - 周末：3 页数学（每页 6 题）+ 2 页数独（每页 1 盘），全部通过后打卡，打卡后解锁一页「认字识字」加餐。
   - 周中：随机 1 页（数学 / 数独 / 识字），通过即打卡。
 - **分页审阅**：每页独立提交，本页全部做对才能进入下一页。
 - **自动生成**：服务端内置生成器，数学题答案由算式直接计算，数独题保证唯一解，识字题来自内置字表。
 - **提交判分**：做完点「提交检查」，后端判分，标出错误题目并清空答案重做。
 - **全对打卡**：所有页面最终全部做对才打卡，记录星星和连续天数。
-- **识字识字**：看字选拼音 / 看拼音选字，三选一，内置 80 个幼小衔接常用字，可用语音朗读。
+- **认字识字**：内置 300+ 生活常用字，每页 4 个，带笔顺动画和语音朗读，孩子照着练习书写，写完自己确认。
 - **日历**：查看本月打卡记录、连续天数、累计星星。
 - **家长设置**：调整数学/数独难度、重新生成今日题目（需家长密码）。
 - **自动备份**：每天首次访问时备份数据库到 `data/backups/`，保留 30 天。
@@ -84,11 +84,20 @@ KidDaily/
 ├─ frontend/
 │  ├─ index.html
 │  ├─ app.js
-│  └─ style.css
+│  ├─ style.css
+│  └─ hanzi-data.js      # 生成的笔顺数据（约 500 KB）
+├─ scripts/
+│  └─ build_hanzi_data.py # 从 hanzi-writer-data 重新生成笔顺数据
+├─ licenses/
+│  └─ ARPHICPL.TXT       # 笔顺数据所用字体的许可证
 ├─ Dockerfile
 ├─ docker-compose.yml
 └─ README.md
 ```
+
+## 第三方数据
+
+笔顺数据来自 [Make Me a Hanzi](https://github.com/skishore/makemeahanzi)，经 [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) 打包；字形源自 Arphic 字体，使用 Arphic Public License。许可证全文见 `licenses/ARPHICPL.TXT`。字表扩充后可用 `scripts/build_hanzi_data.py` 重新生成。
 
 ## 设计说明
 

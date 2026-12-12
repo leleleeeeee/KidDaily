@@ -374,59 +374,42 @@
   function renderLiteracyPage(page) {
     var list = el('div', 'literacy-list');
     page.items.forEach(function (q) {
-      var locked = !!state.locked[q.id];
+      var char = q.prompt.char;
       var card = el('div', 'literacy-card');
-      if (locked) {
-        card.classList.add('solved');
-      }
       var head = el('div', 'literacy-head');
       var main = el('div', 'literacy-main');
-      if (q.prompt.type === 'char_to_pinyin') {
-        main.appendChild(el('div', 'literacy-char', q.prompt.char));
-        if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-          var speaker = el('button', 'speaker', '🔊');
-          speaker.type = 'button';
-          speaker.addEventListener('click', function () {
-            speak(q.prompt.char);
-          });
-          main.appendChild(speaker);
-        }
-        head.appendChild(main);
-        head.appendChild(el('div', 'literacy-label', '选择正确的拼音'));
-      } else {
-        main.appendChild(el('div', 'literacy-pinyin', q.prompt.pinyin));
-        head.appendChild(main);
-        head.appendChild(el('div', 'literacy-label', '选择正确的字'));
+      main.appendChild(el('div', 'literacy-char', char));
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        var speaker = el('button', 'speaker', '🔊');
+        speaker.type = 'button';
+        speaker.addEventListener('click', function () {
+          speak(char);
+        });
+        main.appendChild(speaker);
       }
+      head.appendChild(main);
+      var data = window.HANZI_DATA && window.HANZI_DATA[char];
+      head.appendChild(el('div', 'literacy-label', data ? data.strokes.length + ' 画' : ''));
       card.appendChild(head);
 
-      var options = el('div', 'literacy-options');
-      q.prompt.options.forEach(function (option) {
-        var selected = state.answers[q.id] === option;
-        var btn = el('button', 'option', option);
-        btn.type = 'button';
-        if (selected) {
-          btn.classList.add('selected');
-        }
-        if (locked) {
-          btn.disabled = true;
-          if (selected) {
-            btn.classList.add('correct');
-          }
-        }
-        btn.addEventListener('click', function () {
-          if (locked) {
-            return;
-          }
-          state.answers[q.id] = option;
-          refresh();
-        });
-        options.appendChild(btn);
+      var box = el('div', 'stroke-box');
+      card.appendChild(box);
+      drawStrokeOrder(box, char);
+
+      var replay = el('button', 'replay', '再看一遍笔顺');
+      replay.type = 'button';
+      replay.addEventListener('click', function () {
+        playStrokes(box);
       });
-      card.appendChild(options);
+      card.appendChild(replay);
       list.appendChild(card);
     });
     $('page-container').appendChild(list);
+    if (!window.HANZI_DATA) {
+      ensureHanziData(function () {
+        refresh();
+      });
+    }
   }
 
   function speak(text) {
@@ -440,13 +423,84 @@
     window.speechSynthesis.speak(utterance);
   }
 
+  // ------------------------------------------------------------ 笔顺
+
+  var hanziCallbacks = [];
+
+  function ensureHanziData(callback) {
+    if (window.HANZI_DATA) {
+      callback();
+      return;
+    }
+    hanziCallbacks.push(callback);
+    if (document.getElementById('hanzi-data-script')) {
+      return;
+    }
+    var script = document.createElement('script');
+    script.id = 'hanzi-data-script';
+    script.src = '/hanzi-data.js?v=1';
+    script.onload = function () {
+      var callbacks = hanziCallbacks;
+      hanziCallbacks = [];
+      callbacks.forEach(function (fn) {
+        fn();
+      });
+    };
+    document.body.appendChild(script);
+  }
+
+  function drawStrokeOrder(box, char) {
+    box.innerHTML = '';
+    var data = window.HANZI_DATA && window.HANZI_DATA[char];
+    if (!data) {
+      return;
+    }
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 1024 1024');
+    svg.setAttribute('class', 'stroke-svg');
+    var group = document.createElementNS(NS, 'g');
+    group.setAttribute('transform', 'translate(0, 900) scale(1, -1)');
+    data.strokes.forEach(function (pathData) {
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', pathData);
+      path.setAttribute('class', 'stroke-path');
+      group.appendChild(path);
+    });
+    svg.appendChild(group);
+    box.appendChild(svg);
+    playStrokes(box);
+  }
+
+  function playStrokes(box) {
+    var paths = box.querySelectorAll('.stroke-path');
+    for (var i = 0; i < paths.length; i++) {
+      paths[i].classList.remove('played');
+    }
+    box._playToken = (box._playToken || 0) + 1;
+    var token = box._playToken;
+    var index = 0;
+    function step() {
+      if (box._playToken !== token || index >= paths.length) {
+        return;
+      }
+      paths[index].classList.add('played');
+      index += 1;
+      setTimeout(step, 450);
+    }
+    setTimeout(step, 150);
+  }
+
   // ------------------------------------------------------------ 作答状态
 
   function isAnswered(q) {
     if (state.locked[q.id]) {
       return true;
     }
-    if (q.kind === 'math' || q.kind === 'literacy') {
+    if (q.kind === 'literacy') {
+      return true;
+    }
+    if (q.kind === 'math') {
       return !!state.answers[q.id];
     }
     var values = state.answers[q.id] || [];
@@ -474,6 +528,14 @@
       next.style.display = 'inline-block';
       next.textContent = state.nextPageId === null ? '完成' : '下一页';
       hint.textContent = '本页全对，真棒！';
+      return;
+    }
+    if (page.kind === 'literacy') {
+      submit.style.display = 'inline-block';
+      next.style.display = 'none';
+      submit.textContent = '我写完了 ✓';
+      submit.disabled = false;
+      hint.textContent = '照着笔顺描一描，写完点按钮';
       return;
     }
     submit.style.display = 'inline-block';
@@ -580,22 +642,24 @@
     }
     var payload = {};
     var missing = 0;
-    page.items.forEach(function (q) {
-      if (!isAnswered(q)) {
-        missing += 1;
-        return;
-      }
-      if (state.locked[q.id]) {
-        return;
-      }
-      if (q.kind === 'math') {
-        payload[q.id] = parseInt(state.answers[q.id], 10);
-      } else if (q.kind === 'sudoku') {
-        payload[q.id] = state.answers[q.id].slice();
-      } else {
-        payload[q.id] = state.answers[q.id];
-      }
-    });
+    if (page.kind !== 'literacy') {
+      page.items.forEach(function (q) {
+        if (!isAnswered(q)) {
+          missing += 1;
+          return;
+        }
+        if (state.locked[q.id]) {
+          return;
+        }
+        if (q.kind === 'math') {
+          payload[q.id] = parseInt(state.answers[q.id], 10);
+        } else if (q.kind === 'sudoku') {
+          payload[q.id] = state.answers[q.id].slice();
+        } else {
+          payload[q.id] = state.answers[q.id];
+        }
+      });
+    }
     if (missing > 0) {
       toast('还有 ' + missing + ' 题没完成哦');
       return;

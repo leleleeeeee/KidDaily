@@ -50,6 +50,11 @@ CREATE TABLE IF NOT EXISTS checkins (
     completed_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS page_completions (
+    page_id INTEGER PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
+    completed_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
