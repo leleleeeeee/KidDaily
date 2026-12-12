@@ -359,7 +359,7 @@ body.other-view .keypad {
   opacity: 0.25;
 }
 
-/* 横屏时键盘收成一行，给题目留出高度 */
+/* 横屏时键盘收成一行，给题目留出高度；横向空间用来多列排布 */
 @media (orientation: landscape) and (min-width: 900px) {
   .key {
     width: calc(8.333% - 8px);
@@ -368,6 +368,18 @@ body.other-view .keypad {
 
   body.today-view main {
     padding-bottom: 100px;
+  }
+
+  .math-card {
+    width: calc(33.333% - 12px);
+  }
+
+  .sudoku-wrap {
+    max-width: 400px;
+  }
+
+  .sudoku-cell {
+    height: 82px;
   }
 }
 
@@ -824,4 +836,38 @@ body.other-view .keypad {
 
 body.today-view.hide-keypad main {
   padding-bottom: 60px;
+}
+
+/* 横屏：识字卡片四列（放在文件末尾以覆盖基础样式） */
+@media (orientation: landscape) and (min-width: 900px) {
+  .literacy-card {
+    width: calc(25% - 12px);
+    padding: 8px 10px 10px;
+  }
+
+  .literacy-char {
+    font-size: 40px;
+  }
+
+  .speaker {
+    min-width: 36px;
+    height: 36px;
+    font-size: 15px;
+    margin-left: 6px;
+  }
+
+  .word-chip {
+    font-size: 15px;
+    padding: 3px 7px;
+  }
+
+  .stroke-box {
+    width: 120px;
+    height: 120px;
+  }
+
+  .replay {
+    font-size: 13px;
+    padding: 5px 9px;
+  }
 }
