@@ -136,6 +136,8 @@ KidDaily/
 
 说明：
 
+- 更新只替换镜像，`data/` 卷里的打卡记录和家长设置不会被覆盖；请保持 yaml 里的 `./data:/data` 路径不变。
+- `PARENT_PIN` 是 yaml 里的环境变量：若重新粘贴仓库里的默认 yaml，密码会回到 1234，记得改回你自己的。
 - 打卡数据在 NAS 目录的 `data/` 里，更新不丢。
 - GitHub 仓库和 GHCR 镜像**都设为公开**时，NAS 无需登录即可拉取；私有镜像则需要先在 NAS 上执行 `docker login ghcr.io`。
 - 家长密码通过 yaml 里的 `PARENT_PIN` 修改（默认 1234）。
