@@ -438,7 +438,7 @@
       card.appendChild(box);
       drawStrokeOrder(box, char);
 
-      var replay = el('button', 'replay', '笔顺');
+      var replay = el('button', 'replay', '播放笔顺');
       replay.type = 'button';
       replay.addEventListener('click', function () {
         playStrokes(box);
@@ -556,11 +556,10 @@
     });
     svg.appendChild(group);
     box.appendChild(svg);
-    // 点格子也可以重播笔顺
+    // 不自动播放：点格子或按钮时才演示笔顺
     box.onclick = function () {
       playStrokes(box);
     };
-    playStrokes(box);
   }
 
   function playStrokes(box) {
