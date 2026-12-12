@@ -92,7 +92,7 @@ main {
 }
 
 body.today-view main {
-  padding-bottom: 330px;
+  padding-bottom: 320px;
 }
 
 .day-head {
@@ -1033,5 +1033,259 @@ body.today-view.hide-keypad main {
   .replay {
     font-size: 13px;
     padding: 5px 9px;
+  }
+}
+
+/* iPad Air 1 横屏压缩布局：Safari 工具栏后的有效高度约 690px，保证整页无需下滑 */
+@media (orientation: landscape) and (min-width: 900px) and (max-height: 800px) {
+  .topbar {
+    padding: 6px 14px;
+  }
+
+  .brand {
+    font-size: 18px;
+  }
+
+  .tab {
+    font-size: 15px;
+    padding: 6px 12px;
+    margin-left: 4px;
+  }
+
+  main {
+    padding: 8px 14px 0;
+  }
+
+  .day-head {
+    margin-bottom: 4px;
+  }
+
+  .today-date {
+    font-size: 16px;
+  }
+
+  .streak-badge {
+    font-size: 13px;
+    padding: 4px 10px;
+  }
+
+  .page-strip {
+    margin: 2px -4px 6px;
+  }
+
+  .page-chip {
+    min-width: 36px;
+    height: 30px;
+    font-size: 14px;
+    margin: 3px;
+    padding: 0 8px;
+  }
+
+  .page-count {
+    font-size: 12px;
+  }
+
+  .section-title {
+    font-size: 16px;
+    margin: 8px 0 4px;
+  }
+
+  .submit-row {
+    margin: 10px 6px 4px;
+  }
+
+  .btn-primary {
+    font-size: 18px;
+    padding: 10px 22px;
+    min-width: 180px;
+  }
+
+  .hint {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+
+  .math-card {
+    min-height: 64px;
+    padding: 4px 10px;
+  }
+
+  .math-card .expr {
+    font-size: 24px;
+  }
+
+  .slot {
+    min-width: 48px;
+    height: 42px;
+    font-size: 24px;
+  }
+
+  .sudoku-wrap {
+    padding: 6px;
+  }
+
+  .sudoku-cell {
+    height: 64px;
+    font-size: 26px;
+  }
+
+  .literacy-card {
+    padding: 6px 8px;
+  }
+
+  .literacy-head {
+    margin-bottom: 2px;
+  }
+
+  .literacy-char {
+    font-size: 32px;
+  }
+
+  .speaker {
+    min-width: 34px;
+    height: 32px;
+    font-size: 12px;
+    padding: 0 6px;
+    margin-left: 4px;
+  }
+
+  .speaker-icon {
+    font-size: 13px;
+    margin-right: 1px;
+  }
+
+  .speaker-lang {
+    font-size: 11px;
+  }
+
+  .literacy-label {
+    font-size: 12px;
+  }
+
+  .word-list {
+    margin: 2px 0 0;
+  }
+
+  .word-chip {
+    font-size: 12px;
+    padding: 2px 6px;
+    margin: 2px;
+  }
+
+  .stroke-box {
+    width: 82px;
+    height: 82px;
+    margin: 2px auto;
+  }
+
+  .replay {
+    display: none;
+  }
+
+  .poem-card {
+    padding: 8px 10px;
+  }
+
+  .poem-title {
+    font-size: 20px;
+  }
+
+  .poem-author {
+    font-size: 13px;
+    margin: 2px 0 6px;
+  }
+
+  .poem-actions {
+    margin: 0 0 6px;
+  }
+
+  .poem-cell {
+    width: 42px;
+    height: 42px;
+    font-size: 26px;
+    margin: 2px;
+  }
+
+  .poem-punct {
+    font-size: 19px;
+  }
+
+  .poem-line {
+    margin-bottom: 4px;
+  }
+
+  .poem-hint {
+    font-size: 12px;
+    margin-top: 4px;
+  }
+
+  .key {
+    height: 46px;
+    font-size: 22px;
+  }
+
+  body.today-view main {
+    padding-bottom: 90px;
+  }
+
+  body.today-view.hide-keypad main {
+    padding-bottom: 24px;
+  }
+}
+
+/* iPad 竖屏：识字卡片三列，保证一屏放下 */
+@media (orientation: portrait) and (min-width: 700px) and (max-width: 900px) {
+  .literacy-card {
+    width: calc(33.333% - 12px);
+    padding: 6px 8px;
+  }
+
+  .literacy-head {
+    margin-bottom: 2px;
+  }
+
+  .literacy-char {
+    font-size: 32px;
+  }
+
+  .speaker {
+    min-width: 34px;
+    height: 32px;
+    font-size: 12px;
+    padding: 0 6px;
+    margin-left: 4px;
+  }
+
+  .speaker-icon {
+    font-size: 13px;
+    margin-right: 1px;
+  }
+
+  .speaker-lang {
+    font-size: 11px;
+  }
+
+  .literacy-label {
+    font-size: 12px;
+  }
+
+  .word-list {
+    margin: 2px 0 0;
+  }
+
+  .word-chip {
+    font-size: 12px;
+    padding: 2px 6px;
+    margin: 2px;
+  }
+
+  .stroke-box {
+    width: 82px;
+    height: 82px;
+    margin: 2px auto;
+  }
+
+  .replay {
+    display: none;
   }
 }
