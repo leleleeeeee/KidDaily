@@ -16,8 +16,20 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.generators.literacy import CHAR_BANK  # noqa: E402
+from app.generators.poem import POEMS  # noqa: E402
 
 HEADER = "/* 笔顺数据：Make Me a Hanzi / hanzi-writer-data，Arphic Public License（见 licenses/ARPHICPL.TXT） */\n"
+
+
+def all_characters():
+    """识字字表 + 古诗里出现的所有汉字。"""
+    chars = list(CHAR_BANK)
+    for poem in POEMS:
+        for line in poem["lines"]:
+            for char in line:
+                if "\u4e00" <= char <= "\u9fff":
+                    chars.append(char)
+    return list(dict.fromkeys(chars))
 
 
 def main():
@@ -27,7 +39,7 @@ def main():
     source = Path(sys.argv[1])
     data = {}
     missing = []
-    for char in CHAR_BANK:
+    for char in all_characters():
         path = source / (char + ".json")
         if not path.exists():
             missing.append(char)

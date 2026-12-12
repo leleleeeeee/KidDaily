@@ -905,6 +905,49 @@ body.other-view .keypad {
   margin-top: 8px;
 }
 
+.poem-cell.tappable:active {
+  background-color: #fff7d6;
+}
+
+/* 点字放大看笔顺 */
+.char-modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 80;
+  background: rgba(255, 255, 255, 0.94);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.char-modal.hidden {
+  display: none;
+}
+
+.char-modal-card {
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 24px 32px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(47, 53, 66, 0.18);
+  animation: pop 0.3s ease-out;
+}
+
+.char-modal-char {
+  font-size: 64px;
+  font-weight: 700;
+  color: #2f3542;
+}
+
+.char-modal-box {
+  width: 300px;
+  height: 300px;
+  margin: 8px auto 16px;
+}
+
 @media (max-width: 640px) {
   .poem-cell {
     width: 44px;

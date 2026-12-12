@@ -14,6 +14,7 @@
     selectedMath: null,
     selectedSudoku: null,
     pagePassed: false,
+    modalChar: null,
     parentPin: null,
     calendarMonth: null,
     history: null
@@ -432,12 +433,16 @@
           if ('，。！？、；：'.indexOf(char) >= 0) {
             row.appendChild(el('span', 'poem-punct', char));
           } else {
-            row.appendChild(el('div', 'poem-cell', char));
+            var cell = el('div', 'poem-cell tappable', char);
+            cell.addEventListener('click', function () {
+              openCharModal(char);
+            });
+            row.appendChild(cell);
           }
         });
         card.appendChild(row);
       });
-      card.appendChild(el('div', 'poem-hint', '先听一遍，再在练习本上抄写，注意笔顺和标点'));
+      card.appendChild(el('div', 'poem-hint', '先听一遍，点字看笔顺，再在练习本上抄写'));
       container.appendChild(card);
     });
   }
@@ -647,6 +652,81 @@
       setTimeout(step, 450);
     }
     setTimeout(step, 150);
+  }
+
+  // 放大看字：循环演示笔顺
+  var charModalToken = 0;
+
+  function openCharModal(char) {
+    state.modalChar = char;
+    $('char-modal-char').textContent = char;
+    $('char-modal').classList.remove('hidden');
+    startModalStroke();
+  }
+
+  function startModalStroke() {
+    var char = state.modalChar;
+    if (!char) {
+      return;
+    }
+    var box = $('char-modal-box');
+    box.innerHTML = '';
+    drawStrokeOrder(box, char);
+    box.onclick = null;
+    if (!window.HANZI_DATA) {
+      ensureHanziData(function () {
+        if (state.modalChar === char) {
+          startModalStroke();
+        }
+      });
+      return;
+    }
+    loopStrokes(box);
+  }
+
+  function loopStrokes(box) {
+    var svg = box.querySelector('.stroke-svg');
+    if (!svg) {
+      return;
+    }
+    var paths = box.querySelectorAll('.stroke-path');
+    charModalToken += 1;
+    var token = charModalToken;
+    function cycle() {
+      if (token !== charModalToken) {
+        return;
+      }
+      for (var i = 0; i < paths.length; i++) {
+        paths[i].classList.remove('played');
+      }
+      svg.classList.add('playing');
+      var index = 0;
+      function step() {
+        if (token !== charModalToken) {
+          return;
+        }
+        if (index >= paths.length) {
+          setTimeout(function () {
+            if (token === charModalToken) {
+              cycle();
+            }
+          }, 900);
+          return;
+        }
+        paths[index].classList.add('played');
+        index += 1;
+        setTimeout(step, 600);
+      }
+      setTimeout(step, 200);
+    }
+    cycle();
+  }
+
+  function closeCharModal() {
+    state.modalChar = null;
+    charModalToken += 1;
+    $('char-modal').classList.add('hidden');
+    $('char-modal-box').innerHTML = '';
   }
 
   // ------------------------------------------------------------ 作答状态
@@ -1186,6 +1266,12 @@
       loadToday().catch(function (err) {
         toast('加载失败：' + err.message);
       });
+    });
+    $('char-modal-close').addEventListener('click', closeCharModal);
+    $('char-modal').addEventListener('click', function (event) {
+      if (event.target === $('char-modal')) {
+        closeCharModal();
+      }
     });
     loadToday().catch(function (err) {
       toast('加载失败：' + err.message);
