@@ -288,44 +288,66 @@
 
   // ------------------------------------------------------------ 数独
 
-  function isPeer(a, b) {
+  var SUDOKU_BOX = { 4: [2, 2], 6: [2, 3], 9: [3, 3] };
+
+  function sudokuBox(size) {
+    return SUDOKU_BOX[size] || SUDOKU_BOX[4];
+  }
+
+  function isPeer(a, b, size) {
     if (a === b) {
       return false;
     }
-    var ra = Math.floor(a / 4);
-    var ca = a % 4;
-    var rb = Math.floor(b / 4);
-    var cb = b % 4;
+    var box = sudokuBox(size);
+    var ra = Math.floor(a / size);
+    var ca = a % size;
+    var rb = Math.floor(b / size);
+    var cb = b % size;
     if (ra === rb || ca === cb) {
       return true;
     }
-    return Math.floor(ra / 2) === Math.floor(rb / 2) && Math.floor(ca / 2) === Math.floor(cb / 2);
+    return Math.floor(ra / box[0]) === Math.floor(rb / box[0]) &&
+      Math.floor(ca / box[1]) === Math.floor(cb / box[1]);
   }
 
-  function findSudokuConflicts(values) {
+  function findSudokuConflicts(values, size) {
     var conflicts = {};
     var units = [];
-    var r;
-    var c;
-    for (r = 0; r < 4; r++) {
-      units.push([r * 4, r * 4 + 1, r * 4 + 2, r * 4 + 3]);
+    var box = sudokuBox(size);
+    var i;
+    var j;
+    for (i = 0; i < size; i++) {
+      var row = [];
+      var col = [];
+      for (j = 0; j < size; j++) {
+        row.push(i * size + j);
+        col.push(j * size + i);
+      }
+      units.push(row, col);
     }
-    for (c = 0; c < 4; c++) {
-      units.push([c, c + 4, c + 8, c + 12]);
+    for (var br = 0; br < size; br += box[0]) {
+      for (var bc = 0; bc < size; bc += box[1]) {
+        var cells = [];
+        for (i = 0; i < box[0]; i++) {
+          for (j = 0; j < box[1]; j++) {
+            cells.push((br + i) * size + bc + j);
+          }
+        }
+        units.push(cells);
+      }
     }
-    units.push([0, 1, 4, 5], [2, 3, 6, 7], [8, 9, 12, 13], [10, 11, 14, 15]);
     units.forEach(function (unit) {
       var seen = {};
-      unit.forEach(function (i) {
-        var v = values[i];
+      unit.forEach(function (pos) {
+        var v = values[pos];
         if (!v) {
           return;
         }
         if (seen[v] !== undefined) {
-          conflicts[i] = true;
+          conflicts[pos] = true;
           conflicts[seen[v]] = true;
         } else {
-          seen[v] = i;
+          seen[v] = pos;
         }
       });
     });
@@ -335,16 +357,20 @@
   function renderSudokuPage(page, editable) {
     var area = el('div', 'sudoku-area');
     page.items.forEach(function (q) {
+      var size = q.prompt.size || 4;
+      var box = sudokuBox(size);
       var locked = !!state.locked[q.id];
       var wrap = el('div', 'sudoku-wrap');
       if (locked) {
         wrap.classList.add('solved');
       }
-      var grid = el('div', 'sudoku-grid');
+      var grid = el('div', 'sudoku-grid size-' + size);
       var values = state.answers[q.id] || q.prompt.puzzle.slice();
-      var conflicts = findSudokuConflicts(values);
-      for (var i = 0; i < 16; i++) {
+      var conflicts = findSudokuConflicts(values, size);
+      for (var i = 0; i < size * size; i++) {
         (function (index) {
+          var row = Math.floor(index / size);
+          var col = index % size;
           var cell = el('div', 'sudoku-cell');
           var given = q.prompt.puzzle[index] !== 0;
           if (given) {
@@ -356,12 +382,24 @@
           if (state.selectedSudoku && state.selectedSudoku.qid === q.id) {
             if (state.selectedSudoku.index === index) {
               cell.classList.add('selected');
-            } else if (isPeer(state.selectedSudoku.index, index)) {
+            } else if (isPeer(state.selectedSudoku.index, index, size)) {
               cell.classList.add('peer');
             }
           }
           if (conflicts[index]) {
             cell.classList.add('conflict');
+          }
+          if ((col + 1) % box[1] === 0 && col + 1 < size) {
+            cell.classList.add('box-right');
+          }
+          if ((row + 1) % box[0] === 0 && row + 1 < size) {
+            cell.classList.add('box-bottom');
+          }
+          if (col === size - 1) {
+            cell.classList.add('edge-right');
+          }
+          if (row === size - 1) {
+            cell.classList.add('edge-bottom');
           }
           cell.addEventListener('click', function () {
             if (!editable || locked || given) {
@@ -721,8 +759,9 @@
       return !!state.answers[q.id];
     }
     var values = state.answers[q.id] || [];
-    for (var i = 0; i < 16; i++) {
-      if (q.prompt.puzzle[i] === 0 && !values[i]) {
+    var puzzle = q.prompt.puzzle;
+    for (var i = 0; i < puzzle.length; i++) {
+      if (puzzle[i] === 0 && !values[i]) {
         return false;
       }
     }
@@ -794,11 +833,15 @@
     pad.innerHTML = '';
     var page = currentPage();
     var sudokuMode = !!(page && page.kind === 'sudoku');
+    var sudokuSize = 4;
+    if (sudokuMode && page.items.length && page.items[0].prompt.size) {
+      sudokuSize = page.items[0].prompt.size;
+    }
     var digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
     digits.forEach(function (d) {
       var btn = el('button', 'key', d);
       btn.type = 'button';
-      if (sudokuMode && (d === 0 || d > 4)) {
+      if (sudokuMode && (d === 0 || d > sudokuSize)) {
         btn.disabled = true;
       }
       btn.addEventListener('click', function () {
@@ -814,11 +857,12 @@
 
   function pressDigit(d) {
     if (state.selectedSudoku) {
-      if (d < 1 || d > 4) {
-        return;
-      }
       var sel = state.selectedSudoku;
       var q = findQuestion(sel.qid);
+      var size = q && q.prompt.size ? q.prompt.size : 4;
+      if (d < 1 || d > size) {
+        return;
+      }
       if (!q || state.locked[sel.qid] || q.prompt.puzzle[sel.index] !== 0) {
         return;
       }
@@ -1105,19 +1149,20 @@
     $('parent-save').addEventListener('click', function () {
       api('POST', '/parent/settings', {
         pin: state.parentPin,
-        math_level: parseInt($('math-level').value, 10),
-        sudoku_level: parseInt($('sudoku-level').value, 10),
-        chinese_activity: $('chinese-activity').value,
-        math_per_page: parseInt($('math-per-page').value, 10),
-        weekend_math_pages: parseInt($('weekend-math-pages').value, 10),
-        sudoku_per_page: parseInt($('sudoku-per-page').value, 10),
-        weekend_sudoku_pages: parseInt($('weekend-sudoku-pages').value, 10),
-        literacy_per_page: parseInt($('literacy-per-page').value, 10)
+        weekday_plan: plans.weekday,
+        weekend_plan: plans.weekend
       }).then(function () {
-        $('parent-msg2').textContent = '已保存。明天起生效（今天的题目不变）。';
+        $('parent-msg2').textContent = '已保存。对新生成的题目生效（今天的题目不变）。';
       }).catch(function (err) {
         $('parent-msg2').textContent = err.message;
       });
+    });
+
+    $('weekday-add').addEventListener('click', function () {
+      addPlanPage('weekday');
+    });
+    $('weekend-add').addEventListener('click', function () {
+      addPlanPage('weekend');
     });
 
     $('parent-reset').addEventListener('click', function () {
@@ -1139,15 +1184,124 @@
 
   function loadParentSettings() {
     api('GET', '/parent/settings', null, { 'X-Parent-Pin': state.parentPin }).then(function (data) {
-      $('math-level').value = String(data.math_level);
-      $('sudoku-level').value = String(data.sudoku_level);
-      $('chinese-activity').value = data.chinese_activity;
-      $('math-per-page').value = String(data.math_per_page);
-      $('weekend-math-pages').value = String(data.weekend_math_pages);
-      $('sudoku-per-page').value = String(data.sudoku_per_page);
-      $('weekend-sudoku-pages').value = String(data.weekend_sudoku_pages);
-      $('literacy-per-page').value = String(data.literacy_per_page);
+      plans.weekday = data.weekday_plan.slice();
+      plans.weekend = data.weekend_plan.slice();
+      renderPlans();
     });
+  }
+
+  // 页面编排编辑器
+
+  var plans = { weekday: [], weekend: [] };
+
+  var KIND_OPTIONS = [
+    ['auto', '随机'],
+    ['math', '数学'],
+    ['sudoku', '数独'],
+    ['chinese', '语文']
+  ];
+
+  var LEVEL_OPTIONS = {
+    auto: [['auto', '随机难度']],
+    math: [
+      ['auto', '随机难度'],
+      ['1', '10 以内'],
+      ['2', '20 以内'],
+      ['3', '20 以内·进退位'],
+      ['4', '50 以内'],
+      ['5', '100 以内'],
+      ['6', '100 以内·进退位']
+    ],
+    sudoku: [
+      ['auto', '随机难度'],
+      ['1', '4×4 简单'],
+      ['2', '4×4 中等'],
+      ['3', '4×4 挑战'],
+      ['4', '6×6 简单'],
+      ['5', '6×6 中等'],
+      ['6', '9×9 简单'],
+      ['7', '9×9 中等']
+    ],
+    chinese: [
+      ['auto', '随机'],
+      ['literacy', '识字'],
+      ['poem', '古诗抄写']
+    ]
+  };
+
+  var COUNT_OPTIONS = {
+    auto: [['', '默认数量']],
+    math: [['', '默认 6 题'], ['4', '4 题'], ['5', '5 题'], ['6', '6 题'], ['8', '8 题'], ['10', '10 题']],
+    sudoku: [['', '默认 1 盘'], ['1', '1 盘'], ['2', '2 盘']],
+    chinese: [['', '默认'], ['4', '4 个字'], ['6', '6 个字'], ['8', '8 个字'], ['10', '10 个字'], ['12', '12 个字']]
+  };
+
+  function renderPlans() {
+    renderPlan('weekday', $('weekday-plan'));
+    renderPlan('weekend', $('weekend-plan'));
+  }
+
+  function renderPlan(key, container) {
+    container.innerHTML = '';
+    plans[key].forEach(function (spec, index) {
+      var row = el('div', 'plan-row');
+      row.appendChild(el('span', 'plan-index', String(index + 1)));
+
+      var kind = selectBox('plan-kind', KIND_OPTIONS, spec.kind);
+      kind.addEventListener('change', function () {
+        spec.kind = kind.value;
+        spec.level = 'auto';
+        renderPlans();
+      });
+      row.appendChild(kind);
+
+      var level = selectBox('plan-level', LEVEL_OPTIONS[spec.kind] || LEVEL_OPTIONS.auto, spec.level);
+      level.addEventListener('change', function () {
+        spec.level = level.value;
+      });
+      row.appendChild(level);
+
+      var countValue = spec.count === null || spec.count === undefined ? '' : String(spec.count);
+      var count = selectBox('plan-count', COUNT_OPTIONS[spec.kind] || COUNT_OPTIONS.auto, countValue);
+      count.addEventListener('change', function () {
+        spec.count = count.value === '' ? null : parseInt(count.value, 10);
+      });
+      row.appendChild(count);
+
+      var remove = el('button', 'plan-remove', '✕');
+      remove.type = 'button';
+      remove.addEventListener('click', function () {
+        if (plans[key].length <= 1) {
+          plans[key] = [{ kind: 'auto', level: 'auto', count: null }];
+        } else {
+          plans[key].splice(index, 1);
+        }
+        renderPlans();
+      });
+      row.appendChild(remove);
+      container.appendChild(row);
+    });
+  }
+
+  function selectBox(className, options, value) {
+    var select = el('select', 'plan-select ' + className);
+    options.forEach(function (pair) {
+      var option = el('option', null, pair[1]);
+      option.value = pair[0];
+      if (String(value) === pair[0]) {
+        option.selected = true;
+      }
+      select.appendChild(option);
+    });
+    return select;
+  }
+
+  function addPlanPage(key) {
+    if (plans[key].length >= 10) {
+      return;
+    }
+    plans[key].push({ kind: 'auto', level: 'auto', count: null });
+    renderPlans();
   }
 
   // ------------------------------------------------------------ 版本更新提示

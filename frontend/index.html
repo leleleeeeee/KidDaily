@@ -63,62 +63,16 @@
       </div>
       <div id="parent-panel" class="parent-panel" style="display:none;">
         <h2 class="section-title">家长设置</h2>
-        <label class="field-label" for="math-level">数学难度</label>
-        <select id="math-level" class="select">
-          <option value="1">10 以内加减法</option>
-          <option value="2">20 以内（不进位 / 不退位）</option>
-          <option value="3">20 以内（含进位 / 退位）</option>
-          <option value="4">50 以内（不进位 / 不退位）</option>
-          <option value="5">100 以内（不进位 / 不退位）</option>
-          <option value="6">100 以内（含进位 / 退位）</option>
-        </select>
-        <label class="field-label" for="sudoku-level">数独难度</label>
-        <select id="sudoku-level" class="select">
-          <option value="1">简单（4×4，9 个提示数）</option>
-          <option value="2">中等（4×4，约 7 个提示数）</option>
-          <option value="3">挑战（4×4，约 5 个提示数）</option>
-        </select>
-        <label class="field-label" for="chinese-activity">语文题型</label>
-        <select id="chinese-activity" class="select">
-          <option value="literacy">识字</option>
-          <option value="poem">古诗抄写</option>
-          <option value="random">随机（识字 / 古诗）</option>
-        </select>
-        <label class="field-label" for="math-per-page">数学每页题数</label>
-        <select id="math-per-page" class="select">
-          <option value="4">4 题</option>
-          <option value="5">5 题</option>
-          <option value="6">6 题</option>
-          <option value="8">8 题</option>
-          <option value="10">10 题</option>
-        </select>
-        <label class="field-label" for="weekend-math-pages">周末数学页数</label>
-        <select id="weekend-math-pages" class="select">
-          <option value="1">1 页</option>
-          <option value="2">2 页</option>
-          <option value="3">3 页</option>
-          <option value="4">4 页</option>
-        </select>
-        <label class="field-label" for="sudoku-per-page">数独每页盘数</label>
-        <select id="sudoku-per-page" class="select">
-          <option value="1">1 盘</option>
-          <option value="2">2 盘</option>
-        </select>
-        <label class="field-label" for="weekend-sudoku-pages">周末数独页数</label>
-        <select id="weekend-sudoku-pages" class="select">
-          <option value="1">1 页</option>
-          <option value="2">2 页</option>
-          <option value="3">3 页</option>
-          <option value="4">4 页</option>
-        </select>
-        <label class="field-label" for="literacy-per-page">识字每页字数</label>
-        <select id="literacy-per-page" class="select">
-          <option value="4">4 个</option>
-          <option value="6">6 个</option>
-          <option value="8">8 个</option>
-          <option value="10">10 个</option>
-          <option value="12">12 个</option>
-        </select>
+
+        <h3 class="plan-title">周中安排（周一至周五）</h3>
+        <div id="weekday-plan" class="plan-editor"></div>
+        <button type="button" id="weekday-add" class="btn-add">＋ 添加一页</button>
+
+        <h3 class="plan-title">周末安排（周六、周日）</h3>
+        <div id="weekend-plan" class="plan-editor"></div>
+        <button type="button" id="weekend-add" class="btn-add">＋ 添加一页</button>
+
+        <p class="muted plan-note">每页可单独选择题型、难度和数量；「随机」表示当天随机决定。保存后对新生成的题目生效。</p>
         <button type="button" id="parent-save" class="btn-primary">保存设置</button>
         <button type="button" id="parent-reset" class="btn-danger">重新生成今天的题目</button>
         <div id="parent-msg2" class="parent-msg"></div>

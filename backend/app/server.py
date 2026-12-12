@@ -9,7 +9,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import db, service
-from .generators import math_gen
+from .generators import math_gen, sudoku
 
 MAX_BODY = 1_000_000
 
@@ -137,27 +137,17 @@ def create_server(config):
                     data = self.read_json() or {}
                     if not self.check_pin(data.get("pin")):
                         return self.send_json({"error": "密码不对"}, 403)
-                    math_level = _level(data.get("math_level"), math_gen.MAX_LEVEL)
-                    sudoku_level = _level(data.get("sudoku_level"), 3)
-                    chinese = data.get("chinese_activity")
-                    if chinese is not None and chinese not in ("literacy", "poem", "random"):
-                        return self.send_json({"error": "语文题型取值不对"}, 400)
-                    if math_level is None or sudoku_level is None:
-                        return self.send_json({"error": "难度取值不对"}, 400)
-                    counts = {}
-                    for key, maximum in (
-                        ("math_per_page", 12),
-                        ("weekend_math_pages", 5),
-                        ("sudoku_per_page", 3),
-                        ("weekend_sudoku_pages", 5),
-                        ("literacy_per_page", 20),
-                    ):
-                        if key in data:
-                            value = _level(data.get(key), maximum)
-                            if value is None:
-                                return self.send_json({"error": "数量取值不对"}, 400)
-                            counts[key] = value
-                    service.update_parent_settings(conn, math_level, sudoku_level, chinese, counts)
+                    weekday = None
+                    weekend = None
+                    if "weekday_plan" in data:
+                        weekday = _valid_plan(data.get("weekday_plan"))
+                        if weekday is None:
+                            return self.send_json({"error": "周中安排格式不对"}, 400)
+                    if "weekend_plan" in data:
+                        weekend = _valid_plan(data.get("weekend_plan"))
+                        if weekend is None:
+                            return self.send_json({"error": "周末安排格式不对"}, 400)
+                    service.update_parent_settings(conn, weekday, weekend)
                     return self.send_json(service.get_parent_settings(conn))
 
                 if method == "POST" and path == "/api/parent/reset-today":
@@ -239,3 +229,37 @@ def _level(value, maximum):
     except (TypeError, ValueError):
         return None
     return level if 1 <= level <= maximum else None
+
+
+def _valid_plan(value):
+    """校验并规范化一整套页面编排。"""
+    if not isinstance(value, list) or not (1 <= len(value) <= service.MAX_PAGES):
+        return None
+    plan = []
+    for item in value:
+        if not isinstance(item, dict):
+            return None
+        kind = item.get("kind", "auto")
+        if kind not in ("auto", "math", "sudoku", "chinese"):
+            return None
+        level = item.get("level", "auto")
+        if not isinstance(level, str):
+            level = str(level)
+        if level != "auto":
+            if kind == "math":
+                if _level(level, math_gen.MAX_LEVEL) is None:
+                    return None
+            elif kind == "sudoku":
+                if _level(level, sudoku.MAX_LEVEL) is None:
+                    return None
+            elif kind == "chinese":
+                if level not in ("literacy", "poem"):
+                    return None
+            else:
+                return None
+        count = item.get("count")
+        if count is not None:
+            if isinstance(count, bool) or not isinstance(count, int) or not (1 <= count <= 20):
+                return None
+        plan.append({"kind": kind, "level": level, "count": count})
+    return plan

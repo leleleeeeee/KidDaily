@@ -1,9 +1,8 @@
 """每日任务、分页判分、打卡、历史与备份。
 
-每天按日期生成若干页：
-- 周末（周六、周日）：3 页数学（每页 5 题）+ 2 页数独（每页 1 盘），
-  全部通过后打卡，打卡后解锁一页「认字识字」加餐。
-- 周中：随机 1 页（数学 / 数独 / 识字），通过即打卡。
+每天的页数和题型由家长设置编排（周中、周末各一套）：
+每页可单独指定题型、难度和数量，题型/难度也可以设为随机。
+语文页（识字或古诗抄写）由孩子写完确认，全部页面完成后才打卡。
 每页独立审阅，本页全对才能进入下一页。
 """
 
@@ -15,31 +14,24 @@ import sqlite3
 
 from .generators import literacy, math_gen, poem, sudoku
 
-MATH_PER_PAGE = 6
-SUDOKU_PER_PAGE = 1
-LITERACY_PER_PAGE = 8
-WEEKEND_MATH_PAGES = 2
-WEEKEND_SUDOKU_PAGES = 2
 BACKUP_KEEP = 30
 
-WEEKDAY_CATEGORIES = ("math", "sudoku", "chinese")
 CHINESE_ACTIVITIES = ("literacy", "poem")
 
 # 这两种页面无法自动判分，由孩子写完确认
 SELF_CHECK_KINDS = ("literacy", "poem")
 
-COUNT_KEYS = ("math_per_page", "weekend_math_pages", "sudoku_per_page", "weekend_sudoku_pages", "literacy_per_page")
+DEFAULT_ITEM_COUNTS = {"math": 6, "sudoku": 1, "literacy": 8, "poem": 1}
+MAX_PAGES = 10
 
-DEFAULTS = {
-    "math_level": "2",
-    "sudoku_level": "1",
-    "chinese_activity": "literacy",
-    "math_per_page": str(MATH_PER_PAGE),
-    "weekend_math_pages": str(WEEKEND_MATH_PAGES),
-    "sudoku_per_page": str(SUDOKU_PER_PAGE),
-    "weekend_sudoku_pages": str(WEEKEND_SUDOKU_PAGES),
-    "literacy_per_page": str(LITERACY_PER_PAGE),
-}
+DEFAULT_WEEKDAY_PLAN = [{"kind": "auto", "level": "auto", "count": None}]
+DEFAULT_WEEKEND_PLAN = [
+    {"kind": "math", "level": "2", "count": None},
+    {"kind": "math", "level": "2", "count": None},
+    {"kind": "sudoku", "level": "1", "count": None},
+    {"kind": "sudoku", "level": "1", "count": None},
+    {"kind": "chinese", "level": "auto", "count": None},
+]
 
 
 class PageNotFound(Exception):
@@ -56,11 +48,9 @@ def today(now=None):
 
 # ---------------------------------------------------------------- 设置
 
-def get_setting(conn, key):
+def get_setting(conn, key, default=None):
     row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-    if row:
-        return row["value"]
-    return DEFAULTS.get(key)
+    return row["value"] if row else default
 
 
 def set_setting(conn, key, value):
@@ -72,32 +62,33 @@ def set_setting(conn, key, value):
     conn.commit()
 
 
-def _int_setting(conn, key):
-    try:
-        return int(get_setting(conn, key))
-    except (TypeError, ValueError):
-        return int(DEFAULTS[key])
+def _plan_setting(conn, key, default):
+    raw = get_setting(conn, key)
+    if raw:
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            value = None
+        if isinstance(value, list) and value:
+            return value
+    return [dict(spec) for spec in default]
 
 
 def get_parent_settings(conn):
-    settings = {
-        "math_level": int(get_setting(conn, "math_level") or 2),
-        "sudoku_level": int(get_setting(conn, "sudoku_level") or 1),
-        "chinese_activity": get_setting(conn, "chinese_activity") or "literacy",
+    return {
+        "weekday_plan": _plan_setting(conn, "weekday_plan", DEFAULT_WEEKDAY_PLAN),
+        "weekend_plan": _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN),
+        "default_counts": DEFAULT_ITEM_COUNTS,
+        "math_max_level": math_gen.MAX_LEVEL,
+        "sudoku_max_level": sudoku.MAX_LEVEL,
     }
-    for key in COUNT_KEYS:
-        settings[key] = _int_setting(conn, key)
-    return settings
 
 
-def update_parent_settings(conn, math_level, sudoku_level, chinese_activity=None, counts=None):
-    set_setting(conn, "math_level", math_level)
-    set_setting(conn, "sudoku_level", sudoku_level)
-    if chinese_activity is not None:
-        set_setting(conn, "chinese_activity", chinese_activity)
-    for key, value in (counts or {}).items():
-        if key in COUNT_KEYS:
-            set_setting(conn, key, value)
+def update_parent_settings(conn, weekday_plan=None, weekend_plan=None):
+    if weekday_plan is not None:
+        set_setting(conn, "weekday_plan", json.dumps(weekday_plan, ensure_ascii=False))
+    if weekend_plan is not None:
+        set_setting(conn, "weekend_plan", json.dumps(weekend_plan, ensure_ascii=False))
 
 
 # ---------------------------------------------------------------- 每日任务
@@ -108,40 +99,61 @@ def ensure_day(conn, day):
     if row["c"]:
         _heal_literacy_pages(conn, day)
         return
-    math_level = int(get_setting(conn, "math_level") or 2)
-    sudoku_level = int(get_setting(conn, "sudoku_level") or 1)
-    rng = random.Random("kiddaily:%s:%d:%d" % (day, math_level, sudoku_level))
+    rng = random.Random("kiddaily:%s" % day)
     is_weekend = dt.date.fromisoformat(day).weekday() >= 5
+    if is_weekend:
+        plan = _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN)
+    else:
+        plan = _plan_setting(conn, "weekday_plan", DEFAULT_WEEKDAY_PLAN)
     created = dt.datetime.now().isoformat(timespec="seconds")
 
-    if is_weekend:
-        kinds = (
-            ["math"] * _int_setting(conn, "weekend_math_pages")
-            + ["sudoku"] * _int_setting(conn, "weekend_sudoku_pages")
-            + [_resolve_chinese(conn, rng)]
-        )
-    else:
-        category = rng.choice(WEEKDAY_CATEGORIES)
-        kinds = [_resolve_chinese(conn, rng) if category == "chinese" else category]
-
     try:
-        for seq, kind in enumerate(kinds, 1):
-            _create_page(conn, day, kind, seq, rng, math_level, sudoku_level, created)
+        for seq, spec in enumerate(plan, 1):
+            kind, level, count = _resolve_spec(rng, spec)
+            _create_page(conn, day, kind, seq, rng, level, count, created)
         conn.commit()
     except sqlite3.IntegrityError:
         # 并发请求下另一请求已生成，结果相同
         conn.rollback()
 
 
-def _resolve_chinese(conn, rng):
-    """按家长设置决定语文页的类型：识字、古诗抄写或随机。"""
-    activity = get_setting(conn, "chinese_activity") or "literacy"
-    if activity == "random":
-        return rng.choice(CHINESE_ACTIVITIES)
-    return activity if activity in CHINESE_ACTIVITIES else "literacy"
+def _resolve_spec(rng, spec):
+    """把一页的配置解析为 (页面类型, 难度, 数量)。"""
+    if not isinstance(spec, dict):
+        spec = {}
+    kind = spec.get("kind")
+    if kind not in ("math", "sudoku", "chinese"):
+        kind = rng.choice(("math", "sudoku", "chinese"))
+    level = spec.get("level") or "auto"
+    count = spec.get("count")
+
+    if kind == "chinese":
+        activity = level if level in CHINESE_ACTIVITIES else rng.choice(CHINESE_ACTIVITIES)
+        if activity == "poem":
+            return "poem", 1, 1
+        return "literacy", 1, count or DEFAULT_ITEM_COUNTS["literacy"]
+
+    if kind == "math":
+        if level == "auto":
+            level = rng.randint(math_gen.MIN_LEVEL, math_gen.MAX_LEVEL)
+        else:
+            try:
+                level = int(level)
+            except (TypeError, ValueError):
+                level = rng.randint(math_gen.MIN_LEVEL, math_gen.MAX_LEVEL)
+        return "math", level, count or DEFAULT_ITEM_COUNTS["math"]
+
+    if level == "auto":
+        level = rng.randint(1, sudoku.MAX_LEVEL)
+    else:
+        try:
+            level = int(level)
+        except (TypeError, ValueError):
+            level = rng.randint(1, sudoku.MAX_LEVEL)
+    return "sudoku", level, count or DEFAULT_ITEM_COUNTS["sudoku"]
 
 
-def _create_page(conn, day, kind, seq, rng, math_level, sudoku_level, created):
+def _create_page(conn, day, kind, seq, rng, level, count, created):
     cursor = conn.execute(
         "INSERT INTO pages(day, kind, seq, bonus, created_at) VALUES (?, ?, ?, 0, ?)",
         (day, kind, seq, created),
@@ -150,16 +162,17 @@ def _create_page(conn, day, kind, seq, rng, math_level, sudoku_level, created):
 
     if kind == "math":
         used = set()
-        for index in range(1, _int_setting(conn, "math_per_page") + 1):
-            prompt, answer = math_gen.generate(rng, math_level, used)
+        for index in range(1, count + 1):
+            prompt, answer = math_gen.generate(rng, level, used)
             used.add((prompt["a"], prompt["op"], prompt["b"]))
-            _insert_question(conn, page_id, day, kind, index, math_level, prompt, answer, created)
+            _insert_question(conn, page_id, day, kind, index, level, prompt, answer, created)
     elif kind == "sudoku":
-        for index in range(1, _int_setting(conn, "sudoku_per_page") + 1):
-            puzzle, solution = sudoku.generate_puzzle(rng, sudoku_level)
+        size, _ = sudoku.level_info(level)
+        for index in range(1, count + 1):
+            puzzle, solution = sudoku.generate_puzzle(rng, level)
             _insert_question(
-                conn, page_id, day, kind, index, sudoku_level,
-                {"size": sudoku.SIZE, "puzzle": puzzle},
+                conn, page_id, day, kind, index, level,
+                {"size": size, "puzzle": puzzle},
                 {"solution": solution},
                 created,
             )
@@ -167,9 +180,7 @@ def _create_page(conn, day, kind, seq, rng, math_level, sudoku_level, created):
         for index, (prompt, answer) in enumerate(poem.generate_items(rng, 1), 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
     else:
-        for index, (prompt, answer) in enumerate(
-            literacy.generate_items(rng, _int_setting(conn, "literacy_per_page")), 1
-        ):
+        for index, (prompt, answer) in enumerate(literacy.generate_items(rng, count), 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
 
 
@@ -206,7 +217,7 @@ def _heal_literacy_pages(conn, day):
         ).fetchone()
         if has_attempts:
             continue
-        target = _int_setting(conn, "literacy_per_page")
+        target = DEFAULT_ITEM_COUNTS["literacy"]
         rows = conn.execute("SELECT prompt FROM questions WHERE page_id = ?", (page["id"],)).fetchall()
         if len(rows) == target and all("words" in json.loads(r["prompt"]) for r in rows):
             continue
@@ -342,13 +353,14 @@ def _evaluate(question, raw):
             return False
         return value == answer["value"]
     if question["kind"] == "sudoku":
-        if not isinstance(raw, list) or len(raw) != sudoku.CELLS:
+        expected = answer["solution"]
+        if not isinstance(raw, list) or len(raw) != len(expected):
             return False
         try:
             cells = [int(cell) for cell in raw]
         except (TypeError, ValueError):
             return False
-        return cells == answer["solution"]
+        return cells == expected
     if question["kind"] == "literacy":
         return isinstance(raw, str) and raw == answer["value"]
     return False

@@ -102,26 +102,27 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 403)
         status, data = self._request("GET", "/api/parent/settings", headers={"X-Parent-Pin": "2468"})
         self.assertEqual(status, 200)
-        self.assertEqual(data["math_level"], 2)
-        self.assertEqual(data["sudoku_level"], 1)
-        self.assertEqual(data["math_per_page"], 6)
-        self.assertEqual(data["literacy_per_page"], 8)
+        self.assertEqual(len(data["weekday_plan"]), 1)
+        self.assertEqual(len(data["weekend_plan"]), 5)
 
+        plan = [{"kind": "math", "level": "1", "count": 4}]
         status, data = self._request(
             "POST", "/api/parent/settings",
-            {"pin": "2468", "math_level": 1, "sudoku_level": 3, "chinese_activity": "poem",
-             "math_per_page": 4, "literacy_per_page": 6},
+            {"pin": "2468", "weekend_plan": plan},
         )
         self.assertEqual(status, 200)
-        self.assertEqual(data["math_level"], 1)
-        self.assertEqual(data["sudoku_level"], 3)
-        self.assertEqual(data["chinese_activity"], "poem")
-        self.assertEqual(data["math_per_page"], 4)
-        self.assertEqual(data["literacy_per_page"], 6)
+        self.assertEqual(data["weekend_plan"], plan)
+        self.assertEqual(len(data["weekday_plan"]), 1)
 
         status, _ = self._request(
             "POST", "/api/parent/settings",
-            {"pin": "2468", "math_level": 7, "sudoku_level": 1},
+            {"pin": "2468", "weekend_plan": [{"kind": "math", "level": "99", "count": 4}]},
+        )
+        self.assertEqual(status, 400)
+
+        status, _ = self._request(
+            "POST", "/api/parent/settings",
+            {"pin": "2468", "weekend_plan": []},
         )
         self.assertEqual(status, 400)
 

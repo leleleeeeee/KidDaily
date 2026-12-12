@@ -204,7 +204,7 @@ body.today-view main {
 
 .sudoku-wrap {
   width: 100%;
-  max-width: 340px;
+  max-width: 460px;
   margin: 6px;
   background: #ffffff;
   border-radius: 16px;
@@ -227,42 +227,67 @@ body.today-view main {
   display: flex;
   flex-wrap: wrap;
   width: 100%;
-  max-width: 300px;
   margin: 0 auto;
   border: 3px solid #374151;
   border-radius: 6px;
   overflow: hidden;
 }
 
+.sudoku-grid.size-4 {
+  max-width: 320px;
+}
+
+.sudoku-grid.size-6 {
+  max-width: 360px;
+}
+
+.sudoku-grid.size-9 {
+  max-width: 420px;
+}
+
 .sudoku-cell {
-  width: 25%;
-  height: 68px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 32px;
-  font-weight: 600;
+  background: #ffffff;
   color: #4a7cf6;
+  font-weight: 600;
   border-right: 1px solid #cbd5e1;
   border-bottom: 1px solid #cbd5e1;
-  background: #ffffff;
 }
 
-.sudoku-cell:nth-child(4n) {
-  border-right: none;
+.sudoku-grid.size-4 .sudoku-cell {
+  width: 25%;
+  height: 66px;
+  font-size: 32px;
 }
 
-.sudoku-cell:nth-child(n+13) {
-  border-bottom: none;
+.sudoku-grid.size-6 .sudoku-cell {
+  width: 16.6667%;
+  height: 52px;
+  font-size: 26px;
 }
 
-/* 2×2 宫的粗边界 */
-.sudoku-cell:nth-child(4n+2) {
+.sudoku-grid.size-9 .sudoku-cell {
+  width: 11.1111%;
+  height: 40px;
+  font-size: 20px;
+}
+
+.sudoku-cell.box-right {
   border-right: 3px solid #374151;
 }
 
-.sudoku-cell:nth-child(n+5):nth-child(-n+8) {
+.sudoku-cell.box-bottom {
   border-bottom: 3px solid #374151;
+}
+
+.sudoku-cell.edge-right {
+  border-right: none;
+}
+
+.sudoku-cell.edge-bottom {
+  border-bottom: none;
 }
 
 .sudoku-cell.given {
@@ -380,11 +405,22 @@ body.other-view .keypad {
   }
 
   .sudoku-wrap {
-    max-width: 400px;
+    max-width: 460px;
   }
 
-  .sudoku-cell {
-    height: 82px;
+  .sudoku-grid.size-4 .sudoku-cell {
+    height: 56px;
+    font-size: 26px;
+  }
+
+  .sudoku-grid.size-6 .sudoku-cell {
+    height: 42px;
+    font-size: 20px;
+  }
+
+  .sudoku-grid.size-9 .sudoku-cell {
+    height: 30px;
+    font-size: 15px;
   }
 }
 
@@ -472,7 +508,7 @@ body.other-view .keypad {
 
 .parent-gate,
 .parent-panel {
-  max-width: 440px;
+  max-width: 560px;
 }
 
 .muted {
@@ -529,6 +565,64 @@ body.other-view .keypad {
   margin-top: 28px;
   font-size: 13px;
   color: #c1c7d0;
+}
+
+/* 页面编排编辑器 */
+
+.plan-title {
+  font-size: 18px;
+  margin: 18px 0 6px;
+  color: #374151;
+}
+
+.plan-editor {
+  margin-bottom: 6px;
+}
+
+.plan-row {
+  display: flex;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.plan-index {
+  width: 24px;
+  font-size: 15px;
+  color: #9ca3af;
+}
+
+.plan-select {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 2px solid #dbe0e8;
+  background: #ffffff;
+  margin-right: 6px;
+  color: #2f3542;
+}
+
+.plan-remove {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: #fff0f0;
+  color: #e03131;
+  font-size: 16px;
+}
+
+.btn-add {
+  font-size: 16px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: #eef3ff;
+  color: #3b6ae0;
+  margin-bottom: 4px;
+}
+
+.plan-note {
+  margin: 14px 0 10px;
 }
 
 /* ---------------------------------------------------------- 提示与庆祝 */
@@ -1124,11 +1218,6 @@ body.today-view.hide-keypad main {
     padding: 6px;
   }
 
-  .sudoku-cell {
-    height: 64px;
-    font-size: 26px;
-  }
-
   .literacy-card {
     padding: 6px 8px;
   }
@@ -1308,7 +1397,9 @@ body.density-1 .math-card { min-height: 52px; padding: 3px 8px; }
 body.density-1 .math-card .expr { font-size: 20px; }
 body.density-1 .slot { min-width: 40px; height: 36px; font-size: 20px; }
 body.density-1 .sudoku-wrap { padding: 4px; }
-body.density-1 .sudoku-cell { height: 54px; font-size: 22px; }
+body.density-1 .sudoku-grid.size-4 .sudoku-cell { height: 50px; font-size: 22px; }
+body.density-1 .sudoku-grid.size-6 .sudoku-cell { height: 38px; font-size: 18px; }
+body.density-1 .sudoku-grid.size-9 .sudoku-cell { height: 26px; font-size: 13px; }
 body.density-1 .literacy-card { padding: 4px 6px; }
 body.density-1 .literacy-char { font-size: 28px; }
 body.density-1 .speaker { min-width: 28px; height: 26px; font-size: 10px; padding: 0 5px; }
@@ -1331,7 +1422,9 @@ body.density-2 .section-title { font-size: 12px; margin: 3px 0 2px; }
 body.density-2 .math-card { min-height: 44px; }
 body.density-2 .math-card .expr { font-size: 17px; }
 body.density-2 .slot { min-width: 32px; height: 28px; font-size: 17px; }
-body.density-2 .sudoku-cell { height: 42px; font-size: 18px; }
+body.density-2 .sudoku-grid.size-4 .sudoku-cell { height: 42px; font-size: 18px; }
+body.density-2 .sudoku-grid.size-6 .sudoku-cell { height: 32px; font-size: 15px; }
+body.density-2 .sudoku-grid.size-9 .sudoku-cell { height: 22px; font-size: 11px; }
 body.density-2 .stroke-box { width: 52px; height: 52px; }
 body.density-2 .literacy-char { font-size: 22px; }
 body.density-2 .word-chip { font-size: 10px; }
