@@ -144,7 +144,20 @@ def create_server(config):
                         return self.send_json({"error": "语文题型取值不对"}, 400)
                     if math_level is None or sudoku_level is None:
                         return self.send_json({"error": "难度取值不对"}, 400)
-                    service.update_parent_settings(conn, math_level, sudoku_level, chinese)
+                    counts = {}
+                    for key, maximum in (
+                        ("math_per_page", 12),
+                        ("weekend_math_pages", 5),
+                        ("sudoku_per_page", 3),
+                        ("weekend_sudoku_pages", 5),
+                        ("literacy_per_page", 20),
+                    ):
+                        if key in data:
+                            value = _level(data.get(key), maximum)
+                            if value is None:
+                                return self.send_json({"error": "数量取值不对"}, 400)
+                            counts[key] = value
+                    service.update_parent_settings(conn, math_level, sudoku_level, chinese, counts)
                     return self.send_json(service.get_parent_settings(conn))
 
                 if method == "POST" and path == "/api/parent/reset-today":

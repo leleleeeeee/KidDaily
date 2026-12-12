@@ -170,10 +170,7 @@
   function renderStrip() {
     var strip = $('page-strip');
     strip.innerHTML = '';
-    var required = state.today.pages.filter(function (p) {
-      return !p.bonus;
-    });
-    required.forEach(function (page, index) {
+    state.today.pages.forEach(function (page, index) {
       var chip = el('div', 'page-chip', String(index + 1));
       if (page.passed) {
         chip.classList.add('passed');
@@ -187,26 +184,6 @@
       addChip(page, chip);
       strip.appendChild(chip);
     });
-    var bonus = null;
-    state.today.pages.forEach(function (p) {
-      if (p.bonus) {
-        bonus = p;
-      }
-    });
-    if (bonus) {
-      var bonusChip = el('div', 'page-chip', String(required.length + 1));
-      if (bonus.passed) {
-        bonusChip.classList.add('passed');
-        bonusChip.textContent = '✓';
-      } else if (bonus.id === state.currentPageId) {
-        bonusChip.classList.add('current');
-      }
-      if (!bonus.unlocked) {
-        bonusChip.classList.add('locked');
-      }
-      addChip(bonus, bonusChip);
-      strip.appendChild(bonusChip);
-    }
     strip.appendChild(el(
       'div', 'page-count',
       '第 ' + state.today.progress.passed_pages + '/' + state.today.progress.total_pages + ' 页完成'
@@ -226,13 +203,13 @@
   function pageTitle(page) {
     if (page.kind === 'math') {
       var mathPages = state.today.pages.filter(function (p) {
-        return !p.bonus && p.kind === 'math';
+        return p.kind === 'math';
       });
       return '数学 · 第 ' + (mathPages.indexOf(page) + 1) + '/' + mathPages.length + ' 页';
     }
     if (page.kind === 'sudoku') {
       var sudokuPages = state.today.pages.filter(function (p) {
-        return !p.bonus && p.kind === 'sudoku';
+        return p.kind === 'sudoku';
       });
       return '数独 · 第 ' + (sudokuPages.indexOf(page) + 1) + '/' + sudokuPages.length + ' 盘';
     }
@@ -951,25 +928,13 @@
     if (result.page_passed) {
       if (!page.passed) {
         page.passed = true;
-        if (!page.bonus) {
-          state.today.progress.passed_pages += 1;
-        }
+        state.today.progress.passed_pages += 1;
       }
       state.pagePassed = true;
       state.nextPageId = result.next_page_id;
-      var required = state.today.pages.filter(function (p) {
-        return !p.bonus;
-      });
-      var index = required.indexOf(page);
-      if (index >= 0 && required[index + 1]) {
-        required[index + 1].unlocked = true;
-      }
-      if (result.checkin && result.checkin.passed) {
-        state.today.pages.forEach(function (p) {
-          if (p.bonus) {
-            p.unlocked = true;
-          }
-        });
+      var index = state.today.pages.indexOf(page);
+      if (index >= 0 && state.today.pages[index + 1]) {
+        state.today.pages[index + 1].unlocked = true;
       }
     }
 
@@ -1142,7 +1107,12 @@
         pin: state.parentPin,
         math_level: parseInt($('math-level').value, 10),
         sudoku_level: parseInt($('sudoku-level').value, 10),
-        chinese_activity: $('chinese-activity').value
+        chinese_activity: $('chinese-activity').value,
+        math_per_page: parseInt($('math-per-page').value, 10),
+        weekend_math_pages: parseInt($('weekend-math-pages').value, 10),
+        sudoku_per_page: parseInt($('sudoku-per-page').value, 10),
+        weekend_sudoku_pages: parseInt($('weekend-sudoku-pages').value, 10),
+        literacy_per_page: parseInt($('literacy-per-page').value, 10)
       }).then(function () {
         $('parent-msg2').textContent = '已保存。明天起生效（今天的题目不变）。';
       }).catch(function (err) {
@@ -1172,6 +1142,11 @@
       $('math-level').value = String(data.math_level);
       $('sudoku-level').value = String(data.sudoku_level);
       $('chinese-activity').value = data.chinese_activity;
+      $('math-per-page').value = String(data.math_per_page);
+      $('weekend-math-pages').value = String(data.weekend_math_pages);
+      $('sudoku-per-page').value = String(data.sudoku_per_page);
+      $('weekend-sudoku-pages').value = String(data.weekend_sudoku_pages);
+      $('literacy-per-page').value = String(data.literacy_per_page);
     });
   }
 

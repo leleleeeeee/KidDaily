@@ -8,7 +8,7 @@ import urllib.request
 
 from app import db
 from app.config import Config
-from app.generators import literacy, sudoku
+from app.generators import sudoku
 from app.server import create_server
 
 
@@ -71,7 +71,7 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(today["pages"])
         self.assertNotIn("solution", json.dumps(today))
 
-        for page in [p for p in today["pages"] if not p["bonus"]]:
+        for page in today["pages"]:
             status, result = self._request(
                 "POST", "/api/submit", {"page_id": page["id"], "answers": self._solve_page(page)}
             )
@@ -80,15 +80,7 @@ class ServerTest(unittest.TestCase):
 
         status, today = self._request("GET", "/api/today")
         self.assertTrue(today["checkin"]["passed"])
-        if today["is_weekend"]:
-            bonus = [p for p in today["pages"] if p["bonus"]]
-            self.assertEqual(len(bonus), 1)
-            self.assertTrue(bonus[0]["unlocked"])
-            status, result = self._request(
-                "POST", "/api/submit", {"page_id": bonus[0]["id"], "answers": self._solve_page(bonus[0])}
-            )
-            self.assertEqual(status, 200)
-            self.assertTrue(result["page_passed"])
+        self.assertIsNone(today["current_page_id"])
 
         status, history = self._request("GET", "/api/history")
         self.assertEqual(status, 200)
@@ -96,9 +88,9 @@ class ServerTest(unittest.TestCase):
 
     def test_locked_page_rejected(self):
         status, today = self._request("GET", "/api/today")
-        required = [p for p in today["pages"] if not p["bonus"]]
-        if len(required) > 1:
-            status, _ = self._request("POST", "/api/submit", {"page_id": required[1]["id"], "answers": {}})
+        pages = today["pages"]
+        if len(pages) > 1:
+            status, _ = self._request("POST", "/api/submit", {"page_id": pages[1]["id"], "answers": {}})
             self.assertEqual(status, 409)
 
     def test_unknown_page_rejected(self):
@@ -113,16 +105,19 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(data["math_level"], 2)
         self.assertEqual(data["sudoku_level"], 1)
         self.assertEqual(data["math_per_page"], 6)
-        self.assertEqual(data["literacy_per_page"], 4)
+        self.assertEqual(data["literacy_per_page"], 8)
 
         status, data = self._request(
             "POST", "/api/parent/settings",
-            {"pin": "2468", "math_level": 1, "sudoku_level": 3, "chinese_activity": "poem"},
+            {"pin": "2468", "math_level": 1, "sudoku_level": 3, "chinese_activity": "poem",
+             "math_per_page": 4, "literacy_per_page": 6},
         )
         self.assertEqual(status, 200)
         self.assertEqual(data["math_level"], 1)
         self.assertEqual(data["sudoku_level"], 3)
         self.assertEqual(data["chinese_activity"], "poem")
+        self.assertEqual(data["math_per_page"], 4)
+        self.assertEqual(data["literacy_per_page"], 6)
 
         status, _ = self._request(
             "POST", "/api/parent/settings",

@@ -47,7 +47,7 @@ class ServiceTest(unittest.TestCase):
             [p["kind"] for p in pages],
             ["math", "math", "sudoku", "sudoku", "literacy"],
         )
-        self.assertEqual([bool(p["bonus"]) for p in pages], [False] * 4 + [True])
+        self.assertEqual([bool(p["bonus"]) for p in pages], [False] * 5)
         counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
         self.assertEqual(counts["math"], 12)
         self.assertEqual(counts["sudoku"], 2)
@@ -92,32 +92,17 @@ class ServiceTest(unittest.TestCase):
         self.assertFalse(result["page_passed"])
         self.assertEqual(service.get_today(self.conn, WEEKEND)["current_page_id"], page["id"])
 
-    def test_checkin_after_all_required_pages(self):
+    def test_checkin_after_all_pages(self):
         service.ensure_day(self.conn, WEEKEND)
         pages = self._pages(WEEKEND)
-        required = [p for p in pages if not p["bonus"]]
-        bonus = [p for p in pages if p["bonus"]][0]
-
-        # 打卡前识字加餐页是锁定的
-        with self.assertRaises(service.PageLocked):
-            service.submit_page(self.conn, WEEKEND, bonus["id"], {})
-
-        self._pass_pages(WEEKEND, required[:-1])
+        self._pass_pages(WEEKEND, pages[:-1])
         self.assertFalse(service.get_checkin(self.conn, WEEKEND)["passed"])
 
-        last = required[-1]
-        result = service.submit_page(self.conn, WEEKEND, last["id"], self._page_answers(last["id"]))
+        last = pages[-1]
+        result = service.submit_page(self.conn, WEEKEND, last["id"], {})
+        self.assertTrue(result["page_passed"])
         self.assertTrue(result["checkin"]["newly_passed"])
         self.assertTrue(result["checkin"]["passed"])
-
-        today = service.get_today(self.conn, WEEKEND)
-        bonus_today = [p for p in today["pages"] if p["bonus"]][0]
-        self.assertTrue(bonus_today["unlocked"])
-        self.assertEqual(today["current_page_id"], bonus_today["id"])
-
-        # 识字页由孩子写完确认，不需要答案
-        result = service.submit_page(self.conn, WEEKEND, bonus["id"], {})
-        self.assertTrue(result["page_passed"])
         self.assertIsNone(service.get_today(self.conn, WEEKEND)["current_page_id"])
 
     def test_wrong_answer_reduces_stars(self):
@@ -152,21 +137,21 @@ class ServiceTest(unittest.TestCase):
 
     def test_old_literacy_page_is_healed(self):
         service.ensure_day(self.conn, WEEKEND)
-        bonus = [p for p in self._pages(WEEKEND) if p["bonus"]][0]
+        page = [p for p in self._pages(WEEKEND) if p["kind"] == "literacy"][0]
         rows = self.conn.execute(
-            "SELECT id FROM questions WHERE page_id = ? ORDER BY seq", (bonus["id"],)
+            "SELECT id FROM questions WHERE page_id = ? ORDER BY seq", (page["id"],)
         ).fetchall()
         for row in rows[2:]:
             self.conn.execute("DELETE FROM questions WHERE id = ?", (row["id"],))
         self.conn.execute(
             "UPDATE questions SET prompt = ? WHERE page_id = ?",
-            (json.dumps({"char": "人"}), bonus["id"]),
+            (json.dumps({"char": "人"}), page["id"]),
         )
         self.conn.commit()
 
         today = service.get_today(self.conn, WEEKEND)
-        healed = [p for p in today["pages"] if p["bonus"]][0]
-        self.assertEqual(len(healed["items"]), service.WEEKEND_LITERACY_PER_PAGE)
+        healed = [p for p in today["pages"] if p["kind"] == "literacy"][0]
+        self.assertEqual(len(healed["items"]), service.LITERACY_PER_PAGE)
         for item in healed["items"]:
             self.assertIn("words", item["prompt"])
             self.assertGreaterEqual(len(item["prompt"]["words"]), 2)
@@ -189,18 +174,35 @@ class ServiceTest(unittest.TestCase):
         service.ensure_day(self.conn, WEEKEND)
         pages = self._pages(WEEKEND)
         self.assertEqual(pages[-1]["kind"], "poem")
-        self.assertTrue(pages[-1]["bonus"])
-        required = [p for p in pages if not p["bonus"]]
-        self._pass_pages(WEEKEND, required)
+        for page in pages[:-1]:
+            service.submit_page(self.conn, WEEKEND, page["id"], self._page_answers(page["id"]))
+        self.assertFalse(service.get_checkin(self.conn, WEEKEND)["passed"])
         result = service.submit_page(self.conn, WEEKEND, pages[-1]["id"], {})
         self.assertTrue(result["page_passed"])
+        self.assertTrue(result["checkin"]["passed"])
 
     def test_settings_round_trip(self):
-        service.update_parent_settings(self.conn, 3, 2, "poem")
+        service.update_parent_settings(self.conn, 3, 2, "poem", {"math_per_page": 4, "literacy_per_page": 6})
         settings = service.get_parent_settings(self.conn)
         self.assertEqual(settings["math_level"], 3)
         self.assertEqual(settings["sudoku_level"], 2)
         self.assertEqual(settings["chinese_activity"], "poem")
+        self.assertEqual(settings["math_per_page"], 4)
+        self.assertEqual(settings["literacy_per_page"], 6)
+
+    def test_custom_counts(self):
+        service.update_parent_settings(
+            self.conn, 2, 1, "literacy",
+            {"math_per_page": 4, "weekend_math_pages": 1,
+             "sudoku_per_page": 2, "weekend_sudoku_pages": 1,
+             "literacy_per_page": 6},
+        )
+        service.ensure_day(self.conn, WEEKEND)
+        counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
+        self.assertEqual(counts["math"], 4)
+        self.assertEqual(counts["sudoku"], 2)
+        self.assertEqual(counts["literacy"], 6)
+        self.assertEqual(len(self._pages(WEEKEND)), 3)
 
 
 if __name__ == "__main__":

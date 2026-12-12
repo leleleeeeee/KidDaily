@@ -17,8 +17,7 @@ from .generators import literacy, math_gen, poem, sudoku
 
 MATH_PER_PAGE = 6
 SUDOKU_PER_PAGE = 1
-LITERACY_PER_PAGE = 4
-WEEKEND_LITERACY_PER_PAGE = 8
+LITERACY_PER_PAGE = 8
 WEEKEND_MATH_PAGES = 2
 WEEKEND_SUDOKU_PAGES = 2
 BACKUP_KEEP = 30
@@ -29,7 +28,18 @@ CHINESE_ACTIVITIES = ("literacy", "poem")
 # 这两种页面无法自动判分，由孩子写完确认
 SELF_CHECK_KINDS = ("literacy", "poem")
 
-DEFAULTS = {"math_level": "2", "sudoku_level": "1", "chinese_activity": "literacy"}
+COUNT_KEYS = ("math_per_page", "weekend_math_pages", "sudoku_per_page", "weekend_sudoku_pages", "literacy_per_page")
+
+DEFAULTS = {
+    "math_level": "2",
+    "sudoku_level": "1",
+    "chinese_activity": "literacy",
+    "math_per_page": str(MATH_PER_PAGE),
+    "weekend_math_pages": str(WEEKEND_MATH_PAGES),
+    "sudoku_per_page": str(SUDOKU_PER_PAGE),
+    "weekend_sudoku_pages": str(WEEKEND_SUDOKU_PAGES),
+    "literacy_per_page": str(LITERACY_PER_PAGE),
+}
 
 
 class PageNotFound(Exception):
@@ -62,21 +72,32 @@ def set_setting(conn, key, value):
     conn.commit()
 
 
+def _int_setting(conn, key):
+    try:
+        return int(get_setting(conn, key))
+    except (TypeError, ValueError):
+        return int(DEFAULTS[key])
+
+
 def get_parent_settings(conn):
-    return {
+    settings = {
         "math_level": int(get_setting(conn, "math_level") or 2),
         "sudoku_level": int(get_setting(conn, "sudoku_level") or 1),
         "chinese_activity": get_setting(conn, "chinese_activity") or "literacy",
-        "math_per_page": MATH_PER_PAGE,
-        "literacy_per_page": LITERACY_PER_PAGE,
     }
+    for key in COUNT_KEYS:
+        settings[key] = _int_setting(conn, key)
+    return settings
 
 
-def update_parent_settings(conn, math_level, sudoku_level, chinese_activity=None):
+def update_parent_settings(conn, math_level, sudoku_level, chinese_activity=None, counts=None):
     set_setting(conn, "math_level", math_level)
     set_setting(conn, "sudoku_level", sudoku_level)
     if chinese_activity is not None:
         set_setting(conn, "chinese_activity", chinese_activity)
+    for key, value in (counts or {}).items():
+        if key in COUNT_KEYS:
+            set_setting(conn, key, value)
 
 
 # ---------------------------------------------------------------- 每日任务
@@ -94,20 +115,18 @@ def ensure_day(conn, day):
     created = dt.datetime.now().isoformat(timespec="seconds")
 
     if is_weekend:
-        kinds = ["math"] * WEEKEND_MATH_PAGES + ["sudoku"] * WEEKEND_SUDOKU_PAGES
+        kinds = (
+            ["math"] * _int_setting(conn, "weekend_math_pages")
+            + ["sudoku"] * _int_setting(conn, "weekend_sudoku_pages")
+            + [_resolve_chinese(conn, rng)]
+        )
     else:
         category = rng.choice(WEEKDAY_CATEGORIES)
         kinds = [_resolve_chinese(conn, rng) if category == "chinese" else category]
 
     try:
         for seq, kind in enumerate(kinds, 1):
-            _create_page(conn, day, kind, seq, False, rng, math_level, sudoku_level, created)
-        if is_weekend:
-            # 第 5 页：打卡后的语文练习，可在家长设置里指定或随机
-            _create_page(
-                conn, day, _resolve_chinese(conn, rng), len(kinds) + 1, True,
-                rng, math_level, sudoku_level, created,
-            )
+            _create_page(conn, day, kind, seq, rng, math_level, sudoku_level, created)
         conn.commit()
     except sqlite3.IntegrityError:
         # 并发请求下另一请求已生成，结果相同
@@ -122,21 +141,21 @@ def _resolve_chinese(conn, rng):
     return activity if activity in CHINESE_ACTIVITIES else "literacy"
 
 
-def _create_page(conn, day, kind, seq, bonus, rng, math_level, sudoku_level, created):
+def _create_page(conn, day, kind, seq, rng, math_level, sudoku_level, created):
     cursor = conn.execute(
-        "INSERT INTO pages(day, kind, seq, bonus, created_at) VALUES (?, ?, ?, ?, ?)",
-        (day, kind, seq, 1 if bonus else 0, created),
+        "INSERT INTO pages(day, kind, seq, bonus, created_at) VALUES (?, ?, ?, 0, ?)",
+        (day, kind, seq, created),
     )
     page_id = cursor.lastrowid
 
     if kind == "math":
         used = set()
-        for index in range(1, MATH_PER_PAGE + 1):
+        for index in range(1, _int_setting(conn, "math_per_page") + 1):
             prompt, answer = math_gen.generate(rng, math_level, used)
             used.add((prompt["a"], prompt["op"], prompt["b"]))
             _insert_question(conn, page_id, day, kind, index, math_level, prompt, answer, created)
     elif kind == "sudoku":
-        for index in range(1, SUDOKU_PER_PAGE + 1):
+        for index in range(1, _int_setting(conn, "sudoku_per_page") + 1):
             puzzle, solution = sudoku.generate_puzzle(rng, sudoku_level)
             _insert_question(
                 conn, page_id, day, kind, index, sudoku_level,
@@ -148,8 +167,9 @@ def _create_page(conn, day, kind, seq, bonus, rng, math_level, sudoku_level, cre
         for index, (prompt, answer) in enumerate(poem.generate_items(rng, 1), 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
     else:
-        count = WEEKEND_LITERACY_PER_PAGE if bonus else LITERACY_PER_PAGE
-        for index, (prompt, answer) in enumerate(literacy.generate_items(rng, count), 1):
+        for index, (prompt, answer) in enumerate(
+            literacy.generate_items(rng, _int_setting(conn, "literacy_per_page")), 1
+        ):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
 
 
@@ -186,7 +206,7 @@ def _heal_literacy_pages(conn, day):
         ).fetchone()
         if has_attempts:
             continue
-        target = WEEKEND_LITERACY_PER_PAGE if page["bonus"] else LITERACY_PER_PAGE
+        target = _int_setting(conn, "literacy_per_page")
         rows = conn.execute("SELECT prompt FROM questions WHERE page_id = ?", (page["id"],)).fetchall()
         if len(rows) == target and all("words" in json.loads(r["prompt"]) for r in rows):
             continue
@@ -221,17 +241,15 @@ def _page_passed(conn, page_id):
 
 
 def _page_unlocked(conn, day, page):
-    if page["bonus"]:
-        return get_checkin(conn, day)["passed"]
     previous = conn.execute(
-        "SELECT id FROM pages WHERE day = ? AND bonus = 0 AND seq < ? ORDER BY seq",
+        "SELECT id FROM pages WHERE day = ? AND seq < ? ORDER BY seq",
         (day, page["seq"]),
     ).fetchall()
     return all(_page_passed(conn, row["id"]) for row in previous)
 
 
 def _all_required_passed(conn, day):
-    rows = conn.execute("SELECT id FROM pages WHERE day = ? AND bonus = 0", (day,)).fetchall()
+    rows = conn.execute("SELECT id FROM pages WHERE day = ?", (day,)).fetchall()
     return bool(rows) and all(_page_passed(conn, row["id"]) for row in rows)
 
 
@@ -280,25 +298,20 @@ def get_today(conn, day):
             passed = completed
         else:
             passed = bool(questions) and solved_count == len(questions)
-        if page["bonus"]:
-            unlocked = checkin["passed"]
-        else:
-            unlocked = all_previous_passed
-            if not passed:
-                all_previous_passed = False
+        unlocked = all_previous_passed
+        if not passed:
+            all_previous_passed = False
 
         result_pages.append({
             "id": page["id"],
             "kind": page["kind"],
             "seq": page["seq"],
-            "bonus": bool(page["bonus"]),
             "passed": passed,
             "unlocked": unlocked,
             "items": items,
         })
 
-    required = [p for p in result_pages if not p["bonus"]]
-    passed_required = len([p for p in required if p["passed"]])
+    passed_pages = len([p for p in result_pages if p["passed"]])
     current = None
     for page in result_pages:
         if page["unlocked"] and not page["passed"]:
@@ -312,7 +325,7 @@ def get_today(conn, day):
         "pages": result_pages,
         "current_page_id": current,
         "checkin": checkin,
-        "progress": {"passed_pages": passed_required, "total_pages": len(required)},
+        "progress": {"passed_pages": passed_pages, "total_pages": len(result_pages)},
     }
 
 
@@ -380,7 +393,7 @@ def submit_page(conn, day, page_id, answers):
 
     page_passed = _page_passed(conn, page_id)
     newly_passed = False
-    if page_passed and not page["bonus"] and _all_required_passed(conn, day):
+    if page_passed and _all_required_passed(conn, day):
         newly_passed = _complete_checkin(conn, day)
     checkin = get_checkin(conn, day)
     checkin["newly_passed"] = newly_passed
