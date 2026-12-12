@@ -8,7 +8,7 @@ import urllib.request
 
 from app import db
 from app.config import Config
-from app.generators import sudoku
+from app.generators import literacy, sudoku
 from app.server import create_server
 
 
@@ -51,31 +51,69 @@ class ServerTest(unittest.TestCase):
             finally:
                 exc.close()
 
-    def test_today_and_full_checkin_flow(self):
-        status, today = self._request("GET", "/api/today")
-        self.assertEqual(status, 200)
-        self.assertEqual(len(today["questions"]), 12)
-        self.assertNotIn("solution", json.dumps(today))
-
+    def _solve_page(self, page):
+        """像孩子一样从题面推导答案（不读取服务端存储的答案）。"""
         answers = {}
-        for q in today["questions"]:
+        for q in page["items"]:
             if q["kind"] == "math":
                 prompt = q["prompt"]
                 answers[str(q["id"])] = (
                     prompt["a"] + prompt["b"] if prompt["op"] == "+" else prompt["a"] - prompt["b"]
                 )
-            else:
+            elif q["kind"] == "sudoku":
                 answers[str(q["id"])] = sudoku.solve(q["prompt"]["puzzle"])
+            else:
+                prompt = q["prompt"]
+                if prompt["type"] == "char_to_pinyin":
+                    answers[str(q["id"])] = literacy.BY_CHAR[prompt["char"]]["pinyin"]
+                else:
+                    matches = [
+                        option for option in prompt["options"]
+                        if literacy.BY_CHAR[option]["pinyin"] == prompt["pinyin"]
+                    ]
+                    self.assertEqual(len(matches), 1)
+                    answers[str(q["id"])] = matches[0]
+        return answers
 
-        status, result = self._request("POST", "/api/submit", {"answers": answers})
+    def test_today_and_full_checkin_flow(self):
+        status, today = self._request("GET", "/api/today")
         self.assertEqual(status, 200)
-        self.assertTrue(result["all_correct"])
-        self.assertTrue(result["checkin"]["newly_passed"])
-        self.assertEqual(result["checkin"]["stars"], 3)
+        self.assertTrue(today["pages"])
+        self.assertNotIn("solution", json.dumps(today))
+
+        for page in [p for p in today["pages"] if not p["bonus"]]:
+            status, result = self._request(
+                "POST", "/api/submit", {"page_id": page["id"], "answers": self._solve_page(page)}
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(result["page_passed"], "page %s not passed" % page["id"])
+
+        status, today = self._request("GET", "/api/today")
+        self.assertTrue(today["checkin"]["passed"])
+        if today["is_weekend"]:
+            bonus = [p for p in today["pages"] if p["bonus"]]
+            self.assertEqual(len(bonus), 1)
+            self.assertTrue(bonus[0]["unlocked"])
+            status, result = self._request(
+                "POST", "/api/submit", {"page_id": bonus[0]["id"], "answers": self._solve_page(bonus[0])}
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(result["page_passed"])
 
         status, history = self._request("GET", "/api/history")
         self.assertEqual(status, 200)
         self.assertEqual(history["total_checkins"], 1)
+
+    def test_locked_page_rejected(self):
+        status, today = self._request("GET", "/api/today")
+        required = [p for p in today["pages"] if not p["bonus"]]
+        if len(required) > 1:
+            status, _ = self._request("POST", "/api/submit", {"page_id": required[1]["id"], "answers": {}})
+            self.assertEqual(status, 409)
+
+    def test_unknown_page_rejected(self):
+        status, _ = self._request("POST", "/api/submit", {"page_id": 999999, "answers": {}})
+        self.assertEqual(status, 404)
 
     def test_parent_pin(self):
         status, _ = self._request("GET", "/api/parent/settings", headers={"X-Parent-Pin": "0000"})
@@ -84,6 +122,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["math_level"], 2)
         self.assertEqual(data["sudoku_level"], 1)
+        self.assertEqual(data["math_per_page"], 5)
+        self.assertEqual(data["literacy_per_page"], 6)
 
         status, data = self._request(
             "POST", "/api/parent/settings",

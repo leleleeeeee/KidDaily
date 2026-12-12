@@ -5,6 +5,9 @@ import unittest
 
 from app import db, service
 
+WEEKEND = "2026-12-12"  # 周六
+WEEKDAY = "2026-12-14"  # 周一
+
 
 class ServiceTest(unittest.TestCase):
     def setUp(self):
@@ -17,82 +20,122 @@ class ServiceTest(unittest.TestCase):
         self.conn.close()
         self.tmp.cleanup()
 
-    def _correct_answers(self, day):
-        service.ensure_day(self.conn, day)
+    def _pages(self, day):
+        return self.conn.execute("SELECT * FROM pages WHERE day = ? ORDER BY seq", (day,)).fetchall()
+
+    def _page_answers(self, page_id):
         answers = {}
-        rows = self.conn.execute("SELECT * FROM questions WHERE day = ? ORDER BY id", (day,)).fetchall()
+        rows = self.conn.execute("SELECT * FROM questions WHERE page_id = ? ORDER BY seq", (page_id,))
         for q in rows:
             answer = json.loads(q["answer"])
             if q["kind"] == "math":
                 answers[str(q["id"])] = answer["value"]
-            else:
+            elif q["kind"] == "sudoku":
                 answers[str(q["id"])] = answer["solution"]
+            else:
+                answers[str(q["id"])] = answer["value"]
         return answers
 
+    def _pass_pages(self, day, pages):
+        for page in pages:
+            service.submit_page(self.conn, day, page["id"], self._page_answers(page["id"]))
+
+    def test_weekend_plan(self):
+        service.ensure_day(self.conn, WEEKEND)
+        pages = self._pages(WEEKEND)
+        self.assertEqual(
+            [p["kind"] for p in pages],
+            ["math", "math", "math", "sudoku", "sudoku", "literacy"],
+        )
+        self.assertEqual([bool(p["bonus"]) for p in pages], [False] * 5 + [True])
+        counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
+        self.assertEqual(counts["math"], 15)
+        self.assertEqual(counts["sudoku"], 2)
+        self.assertEqual(counts["literacy"], 6)
+
+    def test_weekday_plan_is_single_page(self):
+        service.ensure_day(self.conn, WEEKDAY)
+        pages = self._pages(WEEKDAY)
+        self.assertEqual(len(pages), 1)
+        self.assertIn(pages[0]["kind"], ("math", "sudoku", "literacy"))
+        self.assertEqual(pages[0]["bonus"], 0)
+
     def test_ensure_day_is_stable(self):
-        day = "2026-12-12"
-        service.ensure_day(self.conn, day)
+        service.ensure_day(self.conn, WEEKEND)
         first = [tuple(r) for r in self.conn.execute(
             "SELECT id, kind, seq, prompt, answer FROM questions ORDER BY id")]
-        service.ensure_day(self.conn, day)
+        service.ensure_day(self.conn, WEEKEND)
         second = [tuple(r) for r in self.conn.execute(
             "SELECT id, kind, seq, prompt, answer FROM questions ORDER BY id")]
         self.assertEqual(first, second)
 
-    def test_day_contains_expected_counts(self):
-        service.ensure_day(self.conn, "2026-12-12")
-        counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
-        self.assertEqual(counts["math"], service.MATH_COUNT)
-        self.assertEqual(counts["sudoku"], service.SUDOKU_COUNT)
+    def test_pages_unlock_in_order(self):
+        service.ensure_day(self.conn, WEEKEND)
+        pages = self._pages(WEEKEND)
+        self.assertEqual(service.get_today(self.conn, WEEKEND)["current_page_id"], pages[0]["id"])
 
-    def test_checkin_requires_all_correct(self):
-        day = "2026-12-12"
-        answers = self._correct_answers(day)
+        with self.assertRaises(service.PageLocked):
+            service.submit_page(self.conn, WEEKEND, pages[1]["id"], self._page_answers(pages[1]["id"]))
+
+        service.submit_page(self.conn, WEEKEND, pages[0]["id"], self._page_answers(pages[0]["id"]))
+        today = service.get_today(self.conn, WEEKEND)
+        self.assertTrue(today["pages"][0]["passed"])
+        self.assertEqual(today["current_page_id"], pages[1]["id"])
+
+    def test_wrong_answer_keeps_page_locked(self):
+        service.ensure_day(self.conn, WEEKEND)
+        page = self._pages(WEEKEND)[0]
+        answers = self._page_answers(page["id"])
+        first_id = list(answers)[0]
+        answers[first_id] = 999
+        result = service.submit_page(self.conn, WEEKEND, page["id"], answers)
+        self.assertFalse(result["page_passed"])
+        self.assertEqual(service.get_today(self.conn, WEEKEND)["current_page_id"], page["id"])
+
+    def test_checkin_after_all_required_pages(self):
+        service.ensure_day(self.conn, WEEKEND)
+        pages = [p for p in self._pages(WEEKEND) if not p["bonus"]]
+        self._pass_pages(WEEKEND, pages[:-1])
+        self.assertFalse(service.get_checkin(self.conn, WEEKEND)["passed"])
+
+        last = pages[-1]
+        result = service.submit_page(self.conn, WEEKEND, last["id"], self._page_answers(last["id"]))
+        self.assertTrue(result["checkin"]["newly_passed"])
+        self.assertTrue(result["checkin"]["passed"])
+
+        today = service.get_today(self.conn, WEEKEND)
+        bonus = [p for p in today["pages"] if p["bonus"]][0]
+        self.assertTrue(bonus["unlocked"])
+        self.assertEqual(today["current_page_id"], bonus["id"])
+
+    def test_wrong_answer_reduces_stars(self):
+        service.ensure_day(self.conn, WEEKDAY)
+        page = self._pages(WEEKDAY)[0]
+        answers = self._page_answers(page["id"])
         first_id = list(answers)[0]
         wrong = dict(answers)
-        wrong[first_id] = 999
-        result = service.submit(self.conn, day, wrong)
-        self.assertFalse(result["all_correct"])
-        self.assertFalse(result["checkin"]["passed"])
-        self.assertFalse(result["checkin"]["newly_passed"])
-
-        result = service.submit(self.conn, day, {first_id: answers[first_id]})
-        self.assertTrue(result["all_correct"])
-        self.assertTrue(result["checkin"]["newly_passed"])
+        wrong[first_id] = "???"
+        service.submit_page(self.conn, WEEKDAY, page["id"], wrong)
+        result = service.submit_page(self.conn, WEEKDAY, page["id"], {first_id: answers[first_id]})
         self.assertTrue(result["checkin"]["passed"])
         self.assertEqual(result["checkin"]["stars"], 2)
 
-    def test_resubmit_does_not_downgrade(self):
-        day = "2026-12-12"
-        answers = self._correct_answers(day)
-        result = service.submit(self.conn, day, answers)
-        self.assertEqual(result["checkin"]["stars"], 3)
-        result = service.submit(self.conn, day, answers)
-        self.assertFalse(result["checkin"]["newly_passed"])
-        self.assertEqual(result["checkin"]["stars"], 3)
-
-    def test_streak(self):
-        for day in ("2026-12-10", "2026-12-11", "2026-12-12"):
-            service.submit(self.conn, day, self._correct_answers(day))
-        self.assertEqual(service.current_streak(self.conn, "2026-12-12"), 3)
-        # 今天还没做时，从昨天往前数
-        self.assertEqual(service.current_streak(self.conn, "2026-12-13"), 3)
-
-    def test_history(self):
-        day = "2026-12-12"
-        service.submit(self.conn, day, self._correct_answers(day))
-        history = service.get_history(self.conn, "2026-12", day)
-        self.assertTrue(history["days"][day]["passed"])
+    def test_streak_and_history(self):
+        service.ensure_day(self.conn, WEEKDAY)
+        page = self._pages(WEEKDAY)[0]
+        service.submit_page(self.conn, WEEKDAY, page["id"], self._page_answers(page["id"]))
+        self.assertEqual(service.current_streak(self.conn, WEEKDAY), 1)
+        self.assertEqual(service.current_streak(self.conn, "2026-12-15"), 1)
+        history = service.get_history(self.conn, "2026-12", WEEKDAY)
+        self.assertTrue(history["days"][WEEKDAY]["passed"])
         self.assertEqual(history["total_checkins"], 1)
-        self.assertEqual(history["total_stars"], 3)
 
-    def test_reset_day_regenerates_questions(self):
-        day = "2026-12-12"
-        service.ensure_day(self.conn, day)
-        old_ids = {r["id"] for r in self.conn.execute("SELECT id FROM questions")}
-        service.reset_day(self.conn, day)
-        new_ids = {r["id"] for r in self.conn.execute("SELECT id FROM questions")}
-        self.assertEqual(len(new_ids), service.MATH_COUNT + service.SUDOKU_COUNT)
+    def test_reset_day_regenerates(self):
+        service.ensure_day(self.conn, WEEKEND)
+        old_ids = {r["id"] for r in self.conn.execute("SELECT id FROM pages")}
+        service.reset_day(self.conn, WEEKEND)
+        new_ids = {r["id"] for r in self.conn.execute("SELECT id FROM pages")}
+        self.assertEqual(len(new_ids), 6)
         self.assertNotEqual(old_ids, new_ids)
 
     def test_settings_round_trip(self):

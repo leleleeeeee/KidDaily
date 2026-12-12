@@ -4,8 +4,21 @@ import os
 import sqlite3
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS pages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    bonus INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    UNIQUE (day, seq)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pages_day ON pages(day);
+
 CREATE TABLE IF NOT EXISTS questions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
     day TEXT NOT NULL,
     kind TEXT NOT NULL,
     seq INTEGER NOT NULL,
@@ -13,9 +26,10 @@ CREATE TABLE IF NOT EXISTS questions (
     prompt TEXT NOT NULL,
     answer TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    UNIQUE (day, kind, seq)
+    UNIQUE (page_id, seq)
 );
 
+CREATE INDEX IF NOT EXISTS idx_questions_page ON questions(page_id);
 CREATE INDEX IF NOT EXISTS idx_questions_day ON questions(day);
 
 CREATE TABLE IF NOT EXISTS attempts (

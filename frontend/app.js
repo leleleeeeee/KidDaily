@@ -6,10 +6,13 @@
 
   var state = {
     today: null,
+    currentPageId: null,
+    nextPageId: null,
     answers: {},
     locked: {},
     selectedMath: null,
     selectedSudoku: null,
+    pagePassed: false,
     parentPin: null,
     calendarMonth: null,
     history: null
@@ -67,13 +70,17 @@
 
   // ------------------------------------------------------------ 今日任务
 
-  function todayQuestions(kind) {
-    if (!state.today) {
-      return [];
+  function currentPage() {
+    if (!state.today || state.currentPageId === null) {
+      return null;
     }
-    return state.today.questions.filter(function (q) {
-      return q.kind === kind;
+    var found = null;
+    state.today.pages.forEach(function (page) {
+      if (page.id === state.currentPageId) {
+        found = page;
+      }
     });
+    return found;
   }
 
   function findQuestion(id) {
@@ -81,10 +88,12 @@
     if (!state.today) {
       return null;
     }
-    state.today.questions.forEach(function (q) {
-      if (q.id === id) {
-        found = q;
-      }
+    state.today.pages.forEach(function (page) {
+      page.items.forEach(function (q) {
+        if (q.id === id) {
+          found = q;
+        }
+      });
     });
     return found;
   }
@@ -92,48 +101,148 @@
   function loadToday() {
     return api('GET', '/today').then(function (data) {
       state.today = data;
-      data.questions.forEach(function (q) {
-        if (q.solved) {
-          state.locked[q.id] = true;
-        }
-        if (q.kind === 'sudoku') {
-          if (q.solved && q.solution) {
-            state.answers[q.id] = q.solution.slice();
-          } else if (!state.answers[q.id]) {
-            state.answers[q.id] = q.prompt.puzzle.slice();
-          }
-        }
-      });
-      var first = null;
-      data.questions.forEach(function (q) {
-        if (!first && q.kind === 'math' && !state.locked[q.id]) {
-          first = q.id;
-        }
-      });
-      state.selectedMath = first;
+      state.currentPageId = data.current_page_id;
+      state.nextPageId = data.current_page_id;
+      state.pagePassed = false;
+      state.selectedMath = null;
       state.selectedSudoku = null;
-      renderToday();
-      renderKeypad();
+      data.pages.forEach(function (page) {
+        page.items.forEach(function (q) {
+          if (q.solved) {
+            state.locked[q.id] = true;
+          }
+          if (q.kind === 'sudoku') {
+            if (q.solved && q.solution) {
+              state.answers[q.id] = q.solution.slice();
+            } else if (!state.answers[q.id]) {
+              state.answers[q.id] = q.prompt.puzzle.slice();
+            }
+          }
+          if (q.kind === 'literacy' && q.solved && q.solved_answer) {
+            state.answers[q.id] = q.solved_answer;
+          }
+        });
+      });
+      var page = currentPage();
+      if (page && page.kind === 'math') {
+        page.items.forEach(function (q) {
+          if (!state.selectedMath && !state.locked[q.id]) {
+            state.selectedMath = q.id;
+          }
+        });
+      }
+      renderAll();
     });
   }
 
-  function renderToday() {
+  function refresh() {
+    renderPage();
+    renderActions();
+    renderKeypadForPage();
+  }
+
+  function renderAll() {
     if (!state.today) {
       return;
     }
     $('today-date').textContent = formatDate(state.today.date);
     var streak = state.today.checkin.streak;
     $('streak-badge').textContent = streak > 0 ? '🔥 连续 ' + streak + ' 天' : '🌱 今天开始打卡';
-    renderMath();
-    renderSudoku();
-    renderProgress();
-    renderSubmitState();
+    renderStrip();
+    renderPage();
+    renderActions();
+    renderKeypadForPage();
   }
 
-  function renderMath() {
-    var grid = $('math-grid');
-    grid.innerHTML = '';
-    todayQuestions('math').forEach(function (q) {
+  function renderStrip() {
+    var strip = $('page-strip');
+    strip.innerHTML = '';
+    var required = state.today.pages.filter(function (p) {
+      return !p.bonus;
+    });
+    required.forEach(function (page, index) {
+      var chip = el('div', 'page-chip', String(index + 1));
+      if (page.passed) {
+        chip.classList.add('passed');
+        chip.textContent = '✓';
+      } else if (page.id === state.currentPageId) {
+        chip.classList.add('current');
+      }
+      if (!page.unlocked) {
+        chip.classList.add('locked');
+      }
+      strip.appendChild(chip);
+    });
+    var bonus = null;
+    state.today.pages.forEach(function (p) {
+      if (p.bonus) {
+        bonus = p;
+      }
+    });
+    if (bonus && bonus.unlocked) {
+      var bonusChip = el('div', 'page-chip bonus', '识字');
+      if (bonus.passed) {
+        bonusChip.classList.add('passed');
+        bonusChip.textContent = '识字 ✓';
+      } else if (bonus.id === state.currentPageId) {
+        bonusChip.classList.add('current');
+      }
+      strip.appendChild(bonusChip);
+    }
+    strip.appendChild(el(
+      'div', 'page-count',
+      '第 ' + state.today.progress.passed_pages + '/' + state.today.progress.total_pages + ' 页完成'
+    ));
+  }
+
+  function pageTitle(page) {
+    if (page.bonus) {
+      return '加餐 · 认字识字';
+    }
+    if (page.kind === 'math') {
+      var mathPages = state.today.pages.filter(function (p) {
+        return !p.bonus && p.kind === 'math';
+      });
+      return '数学 · 第 ' + (mathPages.indexOf(page) + 1) + '/' + mathPages.length + ' 页';
+    }
+    if (page.kind === 'sudoku') {
+      var sudokuPages = state.today.pages.filter(function (p) {
+        return !p.bonus && p.kind === 'sudoku';
+      });
+      return '数独 · 第 ' + (sudokuPages.indexOf(page) + 1) + '/' + sudokuPages.length + ' 盘';
+    }
+    return '认字识字';
+  }
+
+  function renderPage() {
+    var container = $('page-container');
+    container.innerHTML = '';
+    var page = currentPage();
+    if (!page) {
+      var done = el('div', 'done-card');
+      done.appendChild(el('div', 'done-emoji', '🎉'));
+      done.appendChild(el('div', 'done-title', '今天全部完成！'));
+      if (state.today.checkin.passed) {
+        done.appendChild(el('div', 'done-sub', '连续打卡 ' + state.today.checkin.streak + ' 天'));
+      }
+      container.appendChild(done);
+      return;
+    }
+    container.appendChild(el('h2', 'section-title', pageTitle(page)));
+    if (page.kind === 'math') {
+      renderMathPage(page);
+    } else if (page.kind === 'sudoku') {
+      renderSudokuPage(page);
+    } else {
+      renderLiteracyPage(page);
+    }
+  }
+
+  // ------------------------------------------------------------ 数学
+
+  function renderMathPage(page) {
+    var grid = el('div', 'math-grid');
+    page.items.forEach(function (q) {
       var locked = !!state.locked[q.id];
       var card = el('div', 'math-card');
       if (locked) {
@@ -159,13 +268,14 @@
         }
         state.selectedMath = q.id;
         state.selectedSudoku = null;
-        renderMath();
-        renderSudoku();
-        renderKeypad();
+        refresh();
       });
       grid.appendChild(card);
     });
+    $('page-container').appendChild(grid);
   }
+
+  // ------------------------------------------------------------ 数独
 
   function isPeer(a, b) {
     if (a === b) {
@@ -211,65 +321,132 @@
     return conflicts;
   }
 
-  function renderSudoku() {
-    var area = $('sudoku-area');
-    area.innerHTML = '';
-    todayQuestions('sudoku').forEach(function (q, index) {
+  function renderSudokuPage(page) {
+    var area = el('div', 'sudoku-area');
+    page.items.forEach(function (q) {
       var locked = !!state.locked[q.id];
       var wrap = el('div', 'sudoku-wrap');
       if (locked) {
         wrap.classList.add('solved');
       }
-      wrap.appendChild(el('div', 'sudoku-title', '第 ' + (index + 1) + ' 盘'));
       var grid = el('div', 'sudoku-grid');
       var values = state.answers[q.id] || q.prompt.puzzle.slice();
       var conflicts = findSudokuConflicts(values);
       for (var i = 0; i < 16; i++) {
-        var cell = el('div', 'sudoku-cell');
-        var given = q.prompt.puzzle[i] !== 0;
-        if (given) {
-          cell.classList.add('given');
-        }
-        if (values[i]) {
-          cell.textContent = values[i];
-        }
-        if (state.selectedSudoku && state.selectedSudoku.qid === q.id) {
-          if (state.selectedSudoku.index === i) {
-            cell.classList.add('selected');
-          } else if (isPeer(state.selectedSudoku.index, i)) {
-            cell.classList.add('peer');
+        (function (index) {
+          var cell = el('div', 'sudoku-cell');
+          var given = q.prompt.puzzle[index] !== 0;
+          if (given) {
+            cell.classList.add('given');
           }
-        }
-        if (conflicts[i]) {
-          cell.classList.add('conflict');
-        }
-        if (locked) {
-          cell.classList.add('locked-cell');
-        }
-        (function (cellIndex, isGiven) {
+          if (values[index]) {
+            cell.textContent = values[index];
+          }
+          if (state.selectedSudoku && state.selectedSudoku.qid === q.id) {
+            if (state.selectedSudoku.index === index) {
+              cell.classList.add('selected');
+            } else if (isPeer(state.selectedSudoku.index, index)) {
+              cell.classList.add('peer');
+            }
+          }
+          if (conflicts[index]) {
+            cell.classList.add('conflict');
+          }
           cell.addEventListener('click', function () {
-            if (locked || isGiven) {
+            if (locked || given) {
               return;
             }
-            state.selectedSudoku = { qid: q.id, index: cellIndex };
+            state.selectedSudoku = { qid: q.id, index: index };
             state.selectedMath = null;
-            renderMath();
-            renderSudoku();
-            renderKeypad();
+            refresh();
           });
-        })(i, given);
-        grid.appendChild(cell);
+          grid.appendChild(cell);
+        })(i);
       }
       wrap.appendChild(grid);
       area.appendChild(wrap);
     });
+    $('page-container').appendChild(area);
   }
+
+  // ------------------------------------------------------------ 识字
+
+  function renderLiteracyPage(page) {
+    var list = el('div', 'literacy-list');
+    page.items.forEach(function (q) {
+      var locked = !!state.locked[q.id];
+      var card = el('div', 'literacy-card');
+      if (locked) {
+        card.classList.add('solved');
+      }
+      var head = el('div', 'literacy-head');
+      var main = el('div', 'literacy-main');
+      if (q.prompt.type === 'char_to_pinyin') {
+        main.appendChild(el('div', 'literacy-char', q.prompt.char));
+        if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+          var speaker = el('button', 'speaker', '🔊');
+          speaker.type = 'button';
+          speaker.addEventListener('click', function () {
+            speak(q.prompt.char);
+          });
+          main.appendChild(speaker);
+        }
+        head.appendChild(main);
+        head.appendChild(el('div', 'literacy-label', '选择正确的拼音'));
+      } else {
+        main.appendChild(el('div', 'literacy-pinyin', q.prompt.pinyin));
+        head.appendChild(main);
+        head.appendChild(el('div', 'literacy-label', '选择正确的字'));
+      }
+      card.appendChild(head);
+
+      var options = el('div', 'literacy-options');
+      q.prompt.options.forEach(function (option) {
+        var selected = state.answers[q.id] === option;
+        var btn = el('button', 'option', option);
+        btn.type = 'button';
+        if (selected) {
+          btn.classList.add('selected');
+        }
+        if (locked) {
+          btn.disabled = true;
+          if (selected) {
+            btn.classList.add('correct');
+          }
+        }
+        btn.addEventListener('click', function () {
+          if (locked) {
+            return;
+          }
+          state.answers[q.id] = option;
+          refresh();
+        });
+        options.appendChild(btn);
+      });
+      card.appendChild(options);
+      list.appendChild(card);
+    });
+    $('page-container').appendChild(list);
+  }
+
+  function speak(text) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      return;
+    }
+    var utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'zh-CN';
+    utterance.rate = 0.8;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }
+
+  // ------------------------------------------------------------ 作答状态
 
   function isAnswered(q) {
     if (state.locked[q.id]) {
       return true;
     }
-    if (q.kind === 'math') {
+    if (q.kind === 'math' || q.kind === 'literacy') {
       return !!state.answers[q.id];
     }
     var values = state.answers[q.id] || [];
@@ -281,48 +458,52 @@
     return true;
   }
 
-  function renderProgress() {
-    if (!state.today) {
-      return;
-    }
-    var math = todayQuestions('math');
-    var sudokuQs = todayQuestions('sudoku');
-    var mathSolved = math.filter(function (q) {
-      return state.locked[q.id];
-    }).length;
-    var sudokuSolved = sudokuQs.filter(function (q) {
-      return state.locked[q.id];
-    }).length;
-    $('math-progress').textContent = '✓ ' + mathSolved + '/' + math.length;
-    $('sudoku-progress').textContent = '✓ ' + sudokuSolved + '/' + sudokuQs.length;
-  }
-
-  function renderSubmitState() {
-    if (!state.today) {
-      return;
-    }
-    var btn = $('submit-btn');
+  function renderActions() {
+    var submit = $('submit-btn');
+    var next = $('next-btn');
     var hint = $('submit-hint');
-    if (state.today.checkin.passed) {
-      btn.disabled = true;
-      btn.textContent = '已打卡 ✓';
-      hint.textContent = '今天完成啦，明天再来！';
+    var page = currentPage();
+    if (!page) {
+      submit.style.display = 'none';
+      next.style.display = 'none';
+      hint.textContent = '';
       return;
     }
-    btn.textContent = '提交检查';
-    var remaining = state.today.questions.filter(function (q) {
+    if (state.pagePassed) {
+      submit.style.display = 'none';
+      next.style.display = 'inline-block';
+      next.textContent = state.nextPageId === null ? '完成' : '下一页';
+      hint.textContent = '本页全对，真棒！';
+      return;
+    }
+    submit.style.display = 'inline-block';
+    next.style.display = 'none';
+    submit.textContent = '提交检查';
+    var remaining = page.items.filter(function (q) {
       return !isAnswered(q);
     }).length;
-    btn.disabled = remaining > 0;
+    submit.disabled = remaining > 0;
     hint.textContent = remaining > 0 ? '还有 ' + remaining + ' 题没完成' : '全部完成，可以提交啦';
   }
 
-  // ------------------------------------------------------------ 键盘输入
+  // ------------------------------------------------------------ 数字键盘
+
+  function renderKeypadForPage() {
+    var page = currentPage();
+    var show = !!(page && !state.pagePassed && (page.kind === 'math' || page.kind === 'sudoku'));
+    document.body.classList.toggle('hide-keypad', !show);
+    if (!show) {
+      $('keypad').innerHTML = '';
+      return;
+    }
+    renderKeypad();
+  }
 
   function renderKeypad() {
     var pad = $('keypad');
     pad.innerHTML = '';
-    var sudokuMode = !!state.selectedSudoku;
+    var page = currentPage();
+    var sudokuMode = !!(page && page.kind === 'sudoku');
     var digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
     digits.forEach(function (d) {
       var btn = el('button', 'key', d);
@@ -352,8 +533,7 @@
         return;
       }
       state.answers[sel.qid][sel.index] = d;
-      renderSudoku();
-      renderSubmitState();
+      refresh();
       return;
     }
     if (state.selectedMath) {
@@ -369,8 +549,7 @@
         return;
       }
       state.answers[id] = current + d;
-      renderMath();
-      renderSubmitState();
+      refresh();
     }
   }
 
@@ -380,8 +559,7 @@
       var q = findQuestion(sel.qid);
       if (q && q.prompt.puzzle[sel.index] === 0) {
         state.answers[sel.qid][sel.index] = 0;
-        renderSudoku();
-        renderSubmitState();
+        refresh();
       }
       return;
     }
@@ -389,20 +567,20 @@
       var id = state.selectedMath;
       var current = state.answers[id] || '';
       state.answers[id] = current.slice(0, -1);
-      renderMath();
-      renderSubmitState();
+      refresh();
     }
   }
 
   // ------------------------------------------------------------ 提交判分
 
-  function submitAnswers() {
-    if (!state.today || state.today.checkin.passed) {
+  function submitPage() {
+    var page = currentPage();
+    if (!page || state.pagePassed) {
       return;
     }
     var payload = {};
     var missing = 0;
-    state.today.questions.forEach(function (q) {
+    page.items.forEach(function (q) {
       if (!isAnswered(q)) {
         missing += 1;
         return;
@@ -412,8 +590,10 @@
       }
       if (q.kind === 'math') {
         payload[q.id] = parseInt(state.answers[q.id], 10);
-      } else {
+      } else if (q.kind === 'sudoku') {
         payload[q.id] = state.answers[q.id].slice();
+      } else {
+        payload[q.id] = state.answers[q.id];
       }
     });
     if (missing > 0) {
@@ -421,13 +601,15 @@
       return;
     }
     $('submit-btn').disabled = true;
-    api('POST', '/submit', { answers: payload }).then(applyResults).catch(function (err) {
+    api('POST', '/submit', { page_id: page.id, answers: payload }).then(function (result) {
+      applyPageResults(page, result);
+    }).catch(function (err) {
       toast(err.message || '提交失败，请再试一次');
-      renderSubmitState();
+      renderActions();
     });
   }
 
-  function applyResults(result) {
+  function applyPageResults(page, result) {
     var wrong = 0;
     result.results.forEach(function (r) {
       if (r.correct) {
@@ -441,29 +623,57 @@
       }
       if (q.kind === 'math') {
         state.answers[r.id] = '';
-      } else {
+      } else if (q.kind === 'sudoku') {
         state.answers[r.id] = q.prompt.puzzle.slice();
+      } else {
+        state.answers[r.id] = '';
       }
     });
+
     if (result.checkin) {
       state.today.checkin = result.checkin;
     }
+    if (result.page_passed) {
+      if (!page.passed) {
+        page.passed = true;
+        if (!page.bonus) {
+          state.today.progress.passed_pages += 1;
+        }
+      }
+      state.pagePassed = true;
+      state.nextPageId = result.next_page_id;
+      var required = state.today.pages.filter(function (p) {
+        return !p.bonus;
+      });
+      var index = required.indexOf(page);
+      if (index >= 0 && required[index + 1]) {
+        required[index + 1].unlocked = true;
+      }
+      if (result.checkin && result.checkin.passed) {
+        state.today.pages.forEach(function (p) {
+          if (p.bonus) {
+            p.unlocked = true;
+          }
+        });
+      }
+    }
+
+    state.selectedSudoku = null;
     var nextMath = null;
-    state.today.questions.forEach(function (q) {
+    page.items.forEach(function (q) {
       if (!nextMath && q.kind === 'math' && !state.locked[q.id]) {
         nextMath = q.id;
       }
     });
     state.selectedMath = nextMath;
-    state.selectedSudoku = null;
-    renderToday();
-    renderKeypad();
+
+    renderAll();
     if (result.checkin && result.checkin.newly_passed) {
       showCelebration(result.checkin);
+    } else if (result.page_passed) {
+      toast('本页全对！');
     } else if (wrong > 0) {
       toast('还有 ' + wrong + ' 题要重做');
-    } else {
-      toast('全部正确！');
     }
   }
 
@@ -500,6 +710,8 @@
     document.body.classList.toggle('other-view', name !== 'today');
     if (name === 'calendar') {
       loadCalendar(state.calendarMonth);
+    } else if (name === 'today') {
+      renderKeypadForPage();
     }
   }
 
@@ -668,11 +880,18 @@
     bindTabs();
     bindCalendar();
     bindParent();
-    $('submit-btn').addEventListener('click', submitAnswers);
+    $('submit-btn').addEventListener('click', submitPage);
+    $('next-btn').addEventListener('click', function () {
+      loadToday().catch(function (err) {
+        toast('加载失败：' + err.message);
+      });
+    });
     $('celebrate-close').addEventListener('click', function () {
       $('celebrate').classList.add('hidden');
+      loadToday().catch(function (err) {
+        toast('加载失败：' + err.message);
+      });
     });
-    renderKeypad();
     loadToday().catch(function (err) {
       toast('加载失败：' + err.message);
     });
