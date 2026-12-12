@@ -78,6 +78,7 @@ def ensure_day(conn, day):
     """当天内容不存在时生成；同一天重复调用不会换题。"""
     row = conn.execute("SELECT COUNT(*) AS c FROM pages WHERE day = ?", (day,)).fetchone()
     if row["c"]:
+        _heal_literacy_pages(conn, day)
         return
     math_level = int(get_setting(conn, "math_level") or 2)
     sudoku_level = int(get_setting(conn, "sudoku_level") or 1)
@@ -141,6 +142,36 @@ def _insert_question(conn, page_id, day, kind, seq, difficulty, prompt, answer, 
             created,
         ),
     )
+
+
+def _heal_literacy_pages(conn, day):
+    """把旧版本生成的识字页升级为当前字表：补齐组词、按当前配置调整字数。
+
+    只处理未完成且没有任何作答记录的识字页，不影响数学/数独与打卡记录。
+    """
+    rng = random.Random("literacy-heal:%s" % day)
+    created = dt.datetime.now().isoformat(timespec="seconds")
+    pages = conn.execute(
+        "SELECT * FROM pages WHERE day = ? AND kind = 'literacy' ORDER BY seq", (day,)
+    ).fetchall()
+    for page in pages:
+        if _page_completed(conn, page["id"]):
+            continue
+        has_attempts = conn.execute(
+            "SELECT 1 FROM attempts WHERE question_id IN "
+            "(SELECT id FROM questions WHERE page_id = ?) LIMIT 1",
+            (page["id"],),
+        ).fetchone()
+        if has_attempts:
+            continue
+        target = WEEKEND_LITERACY_PER_PAGE if page["bonus"] else LITERACY_PER_PAGE
+        rows = conn.execute("SELECT prompt FROM questions WHERE page_id = ?", (page["id"],)).fetchall()
+        if len(rows) == target and all("words" in json.loads(r["prompt"]) for r in rows):
+            continue
+        conn.execute("DELETE FROM questions WHERE page_id = ?", (page["id"],))
+        for index, (prompt, answer) in enumerate(literacy.generate_items(rng, target), 1):
+            _insert_question(conn, page["id"], day, "literacy", index, 1, prompt, answer, created)
+        conn.commit()
 
 
 def _is_solved(conn, question_id):
@@ -208,11 +239,14 @@ def get_today(conn, day):
                 ).fetchone()["c"]
             if solved:
                 solved_count += 1
+            prompt = json.loads(q["prompt"])
+            if q["kind"] == "literacy" and "words" not in prompt:
+                prompt["words"] = literacy.WORDS.get(prompt.get("char"), [])
             item = {
                 "id": q["id"],
                 "kind": q["kind"],
                 "seq": q["seq"],
-                "prompt": json.loads(q["prompt"]),
+                "prompt": prompt,
                 "solved": solved,
                 "wrong_count": wrong,
             }

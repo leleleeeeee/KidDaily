@@ -756,6 +756,17 @@ body.other-view .keypad {
   color: #3b6ae0;
 }
 
+.speaker.disabled {
+  opacity: 0.35;
+}
+
+.stroke-empty {
+  color: #c1c7d0;
+  font-size: 13px;
+  text-align: center;
+  padding-top: 60px;
+}
+
 .word-list {
   width: 100%;
   display: flex;

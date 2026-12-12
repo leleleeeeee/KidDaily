@@ -408,15 +408,18 @@
       var head = el('div', 'literacy-head');
       var main = el('div', 'literacy-main');
       main.appendChild(el('div', 'literacy-char', char));
-      if (mandarin) {
+      if (canSpeak) {
         main.appendChild(speakerButton('普', function () {
           speak(char, mandarin);
         }));
-      }
-      if (cantonese) {
-        main.appendChild(speakerButton('粤', function () {
+        var yueButton = speakerButton('粤', function () {
           speak(char, cantonese);
-        }));
+        });
+        if (!cantonese) {
+          yueButton.disabled = true;
+          yueButton.classList.add('disabled');
+        }
+        main.appendChild(yueButton);
       }
       head.appendChild(main);
       var data = window.HANZI_DATA && window.HANZI_DATA[char];
@@ -521,6 +524,14 @@
         fn();
       });
     };
+    script.onerror = function () {
+      window.HANZI_DATA_ERROR = true;
+      var callbacks = hanziCallbacks;
+      hanziCallbacks = [];
+      callbacks.forEach(function (fn) {
+        fn();
+      });
+    };
     document.body.appendChild(script);
   }
 
@@ -528,6 +539,7 @@
     box.innerHTML = '';
     var data = window.HANZI_DATA && window.HANZI_DATA[char];
     if (!data) {
+      box.appendChild(el('div', 'stroke-empty', window.HANZI_DATA_ERROR ? '笔顺数据不可用' : '笔顺加载中…'));
       return;
     }
     var NS = 'http://www.w3.org/2000/svg';
@@ -544,6 +556,10 @@
     });
     svg.appendChild(group);
     box.appendChild(svg);
+    // 点格子也可以重播笔顺
+    box.onclick = function () {
+      playStrokes(box);
+    };
     playStrokes(box);
   }
 

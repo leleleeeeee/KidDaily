@@ -150,6 +150,27 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(len(new_ids), 5)
         self.assertNotEqual(old_ids, new_ids)
 
+    def test_old_literacy_page_is_healed(self):
+        service.ensure_day(self.conn, WEEKEND)
+        bonus = [p for p in self._pages(WEEKEND) if p["bonus"]][0]
+        rows = self.conn.execute(
+            "SELECT id FROM questions WHERE page_id = ? ORDER BY seq", (bonus["id"],)
+        ).fetchall()
+        for row in rows[2:]:
+            self.conn.execute("DELETE FROM questions WHERE id = ?", (row["id"],))
+        self.conn.execute(
+            "UPDATE questions SET prompt = ? WHERE page_id = ?",
+            (json.dumps({"char": "人"}), bonus["id"]),
+        )
+        self.conn.commit()
+
+        today = service.get_today(self.conn, WEEKEND)
+        healed = [p for p in today["pages"] if p["bonus"]][0]
+        self.assertEqual(len(healed["items"]), service.WEEKEND_LITERACY_PER_PAGE)
+        for item in healed["items"]:
+            self.assertIn("words", item["prompt"])
+            self.assertGreaterEqual(len(item["prompt"]["words"]), 2)
+
     def test_settings_round_trip(self):
         service.update_parent_settings(self.conn, 3, 2)
         settings = service.get_parent_settings(self.conn)
