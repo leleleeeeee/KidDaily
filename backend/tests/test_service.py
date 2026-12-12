@@ -57,7 +57,7 @@ class ServiceTest(unittest.TestCase):
         service.ensure_day(self.conn, WEEKDAY)
         pages = self._pages(WEEKDAY)
         self.assertEqual(len(pages), 1)
-        self.assertIn(pages[0]["kind"], ("math", "sudoku", "literacy"))
+        self.assertIn(pages[0]["kind"], ("math", "sudoku", "literacy", "poem"))
         self.assertEqual(pages[0]["bonus"], 0)
 
     def test_ensure_day_is_stable(self):
@@ -184,11 +184,23 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(settings["math_level"], 3)
         self.assertEqual(settings["sudoku_level"], 2)
 
+    def test_chinese_activity_can_be_poem(self):
+        service.set_setting(self.conn, "chinese_activity", "poem")
+        service.ensure_day(self.conn, WEEKEND)
+        pages = self._pages(WEEKEND)
+        self.assertEqual(pages[-1]["kind"], "poem")
+        self.assertTrue(pages[-1]["bonus"])
+        required = [p for p in pages if not p["bonus"]]
+        self._pass_pages(WEEKEND, required)
+        result = service.submit_page(self.conn, WEEKEND, pages[-1]["id"], {})
+        self.assertTrue(result["page_passed"])
+
     def test_settings_round_trip(self):
-        service.update_parent_settings(self.conn, 3, 2)
+        service.update_parent_settings(self.conn, 3, 2, "poem")
         settings = service.get_parent_settings(self.conn)
         self.assertEqual(settings["math_level"], 3)
         self.assertEqual(settings["sudoku_level"], 2)
+        self.assertEqual(settings["chinese_activity"], "poem")
 
 
 if __name__ == "__main__":

@@ -117,11 +117,18 @@ class ServerTest(unittest.TestCase):
 
         status, data = self._request(
             "POST", "/api/parent/settings",
-            {"pin": "2468", "math_level": 1, "sudoku_level": 3},
+            {"pin": "2468", "math_level": 1, "sudoku_level": 3, "chinese_activity": "poem"},
         )
         self.assertEqual(status, 200)
         self.assertEqual(data["math_level"], 1)
         self.assertEqual(data["sudoku_level"], 3)
+        self.assertEqual(data["chinese_activity"], "poem")
+
+        status, _ = self._request(
+            "POST", "/api/parent/settings",
+            {"pin": "2468", "math_level": 7, "sudoku_level": 1},
+        )
+        self.assertEqual(status, 400)
 
     def test_static_files(self):
         for path, needle in (("/", "KidDaily"), ("/app.js", "KidDaily"), ("/style.css", "keypad")):

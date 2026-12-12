@@ -221,9 +221,6 @@
   }
 
   function pageTitle(page) {
-    if (page.bonus) {
-      return '认字识字';
-    }
     if (page.kind === 'math') {
       var mathPages = state.today.pages.filter(function (p) {
         return !p.bonus && p.kind === 'math';
@@ -236,7 +233,13 @@
       });
       return '数独 · 第 ' + (sudokuPages.indexOf(page) + 1) + '/' + sudokuPages.length + ' 盘';
     }
-    return '认字识字';
+    if (page.kind === 'poem') {
+      return '语文 · 古诗抄写';
+    }
+    if (page.kind === 'literacy') {
+      return '认字识字';
+    }
+    return '语文';
   }
 
   function renderPage() {
@@ -259,6 +262,8 @@
       renderMathPage(page, editable);
     } else if (page.kind === 'sudoku') {
       renderSudokuPage(page, editable);
+    } else if (page.kind === 'poem') {
+      renderPoemPage(page);
     } else {
       renderLiteracyPage(page);
     }
@@ -393,6 +398,30 @@
       area.appendChild(wrap);
     });
     $('page-container').appendChild(area);
+  }
+
+  // ------------------------------------------------------------ 古诗抄写
+
+  function renderPoemPage(page) {
+    var container = $('page-container');
+    page.items.forEach(function (q) {
+      var card = el('div', 'poem-card');
+      card.appendChild(el('div', 'poem-title', q.prompt.title));
+      card.appendChild(el('div', 'poem-author', '【' + q.prompt.author + '】'));
+      q.prompt.lines.forEach(function (line) {
+        var row = el('div', 'poem-line');
+        line.split('').forEach(function (char) {
+          if ('，。！？、；：'.indexOf(char) >= 0) {
+            row.appendChild(el('span', 'poem-punct', char));
+          } else {
+            row.appendChild(el('div', 'poem-cell', char));
+          }
+        });
+        card.appendChild(row);
+      });
+      card.appendChild(el('div', 'poem-hint', '在练习本上抄写一遍，注意笔顺和标点'));
+      container.appendChild(card);
+    });
   }
 
   // ------------------------------------------------------------ 识字
@@ -651,12 +680,12 @@
       hint.textContent = '本页全对，真棒！';
       return;
     }
-    if (page.kind === 'literacy') {
+    if (page.kind === 'literacy' || page.kind === 'poem') {
       submit.style.display = 'inline-block';
       next.style.display = 'none';
-      submit.textContent = '我写完了 ✓';
+      submit.textContent = page.kind === 'poem' ? '我抄完了 ✓' : '我写完了 ✓';
       submit.disabled = false;
-      hint.textContent = '照着笔顺描一描，写完点按钮';
+      hint.textContent = page.kind === 'poem' ? '先读一遍，再认真抄写' : '照着笔顺描一描，写完点按钮';
       return;
     }
     submit.style.display = 'inline-block';
@@ -764,7 +793,7 @@
     }
     var payload = {};
     var missing = 0;
-    if (page.kind !== 'literacy') {
+    if (page.kind !== 'literacy' && page.kind !== 'poem') {
       page.items.forEach(function (q) {
         if (!isAnswered(q)) {
           missing += 1;
@@ -1012,7 +1041,8 @@
       api('POST', '/parent/settings', {
         pin: state.parentPin,
         math_level: parseInt($('math-level').value, 10),
-        sudoku_level: parseInt($('sudoku-level').value, 10)
+        sudoku_level: parseInt($('sudoku-level').value, 10),
+        chinese_activity: $('chinese-activity').value
       }).then(function () {
         $('parent-msg2').textContent = '已保存。明天起生效（今天的题目不变）。';
       }).catch(function (err) {
@@ -1041,6 +1071,7 @@
     api('GET', '/parent/settings', null, { 'X-Parent-Pin': state.parentPin }).then(function (data) {
       $('math-level').value = String(data.math_level);
       $('sudoku-level').value = String(data.sudoku_level);
+      $('chinese-activity').value = data.chinese_activity;
     });
   }
 

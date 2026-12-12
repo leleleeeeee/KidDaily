@@ -13,7 +13,7 @@ import os
 import random
 import sqlite3
 
-from .generators import literacy, math_gen, sudoku
+from .generators import literacy, math_gen, poem, sudoku
 
 MATH_PER_PAGE = 6
 SUDOKU_PER_PAGE = 1
@@ -23,9 +23,13 @@ WEEKEND_MATH_PAGES = 2
 WEEKEND_SUDOKU_PAGES = 2
 BACKUP_KEEP = 30
 
-WEEKDAY_KINDS = ("math", "sudoku", "literacy")
+WEEKDAY_CATEGORIES = ("math", "sudoku", "chinese")
+CHINESE_ACTIVITIES = ("literacy", "poem")
 
-DEFAULTS = {"math_level": "2", "sudoku_level": "1"}
+# 这两种页面无法自动判分，由孩子写完确认
+SELF_CHECK_KINDS = ("literacy", "poem")
+
+DEFAULTS = {"math_level": "2", "sudoku_level": "1", "chinese_activity": "literacy"}
 
 
 class PageNotFound(Exception):
@@ -62,14 +66,17 @@ def get_parent_settings(conn):
     return {
         "math_level": int(get_setting(conn, "math_level") or 2),
         "sudoku_level": int(get_setting(conn, "sudoku_level") or 1),
+        "chinese_activity": get_setting(conn, "chinese_activity") or "literacy",
         "math_per_page": MATH_PER_PAGE,
         "literacy_per_page": LITERACY_PER_PAGE,
     }
 
 
-def update_parent_settings(conn, math_level, sudoku_level):
+def update_parent_settings(conn, math_level, sudoku_level, chinese_activity=None):
     set_setting(conn, "math_level", math_level)
     set_setting(conn, "sudoku_level", sudoku_level)
+    if chinese_activity is not None:
+        set_setting(conn, "chinese_activity", chinese_activity)
 
 
 # ---------------------------------------------------------------- 每日任务
@@ -89,18 +96,30 @@ def ensure_day(conn, day):
     if is_weekend:
         kinds = ["math"] * WEEKEND_MATH_PAGES + ["sudoku"] * WEEKEND_SUDOKU_PAGES
     else:
-        kinds = [rng.choice(WEEKDAY_KINDS)]
+        category = rng.choice(WEEKDAY_CATEGORIES)
+        kinds = [_resolve_chinese(conn, rng) if category == "chinese" else category]
 
     try:
         for seq, kind in enumerate(kinds, 1):
             _create_page(conn, day, kind, seq, False, rng, math_level, sudoku_level, created)
         if is_weekend:
-            # 打卡后的识字加餐
-            _create_page(conn, day, "literacy", len(kinds) + 1, True, rng, math_level, sudoku_level, created)
+            # 第 5 页：打卡后的语文练习，可在家长设置里指定或随机
+            _create_page(
+                conn, day, _resolve_chinese(conn, rng), len(kinds) + 1, True,
+                rng, math_level, sudoku_level, created,
+            )
         conn.commit()
     except sqlite3.IntegrityError:
         # 并发请求下另一请求已生成，结果相同
         conn.rollback()
+
+
+def _resolve_chinese(conn, rng):
+    """按家长设置决定语文页的类型：识字、古诗抄写或随机。"""
+    activity = get_setting(conn, "chinese_activity") or "literacy"
+    if activity == "random":
+        return rng.choice(CHINESE_ACTIVITIES)
+    return activity if activity in CHINESE_ACTIVITIES else "literacy"
 
 
 def _create_page(conn, day, kind, seq, bonus, rng, math_level, sudoku_level, created):
@@ -125,6 +144,9 @@ def _create_page(conn, day, kind, seq, bonus, rng, math_level, sudoku_level, cre
                 {"solution": solution},
                 created,
             )
+    elif kind == "poem":
+        for index, (prompt, answer) in enumerate(poem.generate_items(rng, 1), 1):
+            _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
     else:
         count = WEEKEND_LITERACY_PER_PAGE if bonus else LITERACY_PER_PAGE
         for index, (prompt, answer) in enumerate(literacy.generate_items(rng, count), 1):
@@ -192,7 +214,7 @@ def _page_passed(conn, page_id):
     page = conn.execute("SELECT kind FROM pages WHERE id = ?", (page_id,)).fetchone()
     if not page:
         return False
-    if page["kind"] == "literacy":
+    if page["kind"] in SELF_CHECK_KINDS:
         return _page_completed(conn, page_id)
     rows = conn.execute("SELECT id FROM questions WHERE page_id = ?", (page_id,)).fetchall()
     return bool(rows) and all(_is_solved(conn, row["id"]) for row in rows)
@@ -223,12 +245,12 @@ def get_today(conn, day):
         questions = conn.execute(
             "SELECT * FROM questions WHERE page_id = ? ORDER BY seq", (page["id"],)
         ).fetchall()
-        is_literacy = page["kind"] == "literacy"
-        completed = is_literacy and _page_completed(conn, page["id"])
+        is_self_check = page["kind"] in SELF_CHECK_KINDS
+        completed = is_self_check and _page_completed(conn, page["id"])
         items = []
         solved_count = 0
         for q in questions:
-            if is_literacy:
+            if is_self_check:
                 solved = completed
                 wrong = 0
             else:
@@ -254,7 +276,7 @@ def get_today(conn, day):
                 item["solution"] = json.loads(q["answer"])["solution"]
             items.append(item)
 
-        if is_literacy:
+        if is_self_check:
             passed = completed
         else:
             passed = bool(questions) and solved_count == len(questions)
@@ -332,8 +354,8 @@ def submit_page(conn, day, page_id, answers):
     ).fetchall()
     created = dt.datetime.now().isoformat(timespec="seconds")
     results = []
-    if page["kind"] == "literacy":
-        # 写字无法自动判分：由孩子写完确认，记录本页完成
+    if page["kind"] in SELF_CHECK_KINDS:
+        # 写字、抄诗无法自动判分：由孩子写完确认，记录本页完成
         conn.execute(
             "INSERT OR IGNORE INTO page_completions(page_id, completed_at) VALUES (?, ?)",
             (page_id, created),

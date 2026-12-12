@@ -68,12 +68,21 @@
           <option value="1">10 以内加减法</option>
           <option value="2">20 以内（不进位 / 不退位）</option>
           <option value="3">20 以内（含进位 / 退位）</option>
+          <option value="4">50 以内（不进位 / 不退位）</option>
+          <option value="5">100 以内（不进位 / 不退位）</option>
+          <option value="6">100 以内（含进位 / 退位）</option>
         </select>
         <label class="field-label" for="sudoku-level">数独难度</label>
         <select id="sudoku-level" class="select">
           <option value="1">简单（4×4，9 个提示数）</option>
           <option value="2">中等（4×4，约 7 个提示数）</option>
           <option value="3">挑战（4×4，约 5 个提示数）</option>
+        </select>
+        <label class="field-label" for="chinese-activity">语文题型</label>
+        <select id="chinese-activity" class="select">
+          <option value="literacy">识字</option>
+          <option value="poem">古诗抄写</option>
+          <option value="random">随机（识字 / 古诗）</option>
         </select>
         <button type="button" id="parent-save" class="btn-primary">保存设置</button>
         <button type="button" id="parent-reset" class="btn-danger">重新生成今天的题目</button>

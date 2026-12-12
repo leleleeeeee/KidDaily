@@ -9,6 +9,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import db, service
+from .generators import math_gen
 
 MAX_BODY = 1_000_000
 
@@ -136,11 +137,14 @@ def create_server(config):
                     data = self.read_json() or {}
                     if not self.check_pin(data.get("pin")):
                         return self.send_json({"error": "密码不对"}, 403)
-                    math_level = _level(data.get("math_level"))
-                    sudoku_level = _level(data.get("sudoku_level"))
+                    math_level = _level(data.get("math_level"), math_gen.MAX_LEVEL)
+                    sudoku_level = _level(data.get("sudoku_level"), 3)
+                    chinese = data.get("chinese_activity")
+                    if chinese is not None and chinese not in ("literacy", "poem", "random"):
+                        return self.send_json({"error": "语文题型取值不对"}, 400)
                     if math_level is None or sudoku_level is None:
-                        return self.send_json({"error": "难度取值应为 1-3"}, 400)
-                    service.update_parent_settings(conn, math_level, sudoku_level)
+                        return self.send_json({"error": "难度取值不对"}, 400)
+                    service.update_parent_settings(conn, math_level, sudoku_level, chinese)
                     return self.send_json(service.get_parent_settings(conn))
 
                 if method == "POST" and path == "/api/parent/reset-today":
@@ -214,11 +218,11 @@ def _asset_version(frontend_dir):
     return dt.datetime.fromtimestamp(latest).strftime("%Y%m%d%H%M%S")
 
 
-def _level(value):
+def _level(value, maximum):
     if isinstance(value, bool):
         return None
     try:
         level = int(value)
     except (TypeError, ValueError):
         return None
-    return level if 1 <= level <= 3 else None
+    return level if 1 <= level <= maximum else None
