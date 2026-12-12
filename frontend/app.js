@@ -398,10 +398,12 @@
       card.appendChild(head);
 
       var words = el('div', 'word-list');
-      q.prompt.words.forEach(function (word) {
+      (q.prompt.words || []).forEach(function (word) {
         words.appendChild(el('span', 'word-chip', word));
       });
-      card.appendChild(words);
+      if (words.children.length) {
+        card.appendChild(words);
+      }
 
       var box = el('div', 'stroke-box');
       card.appendChild(box);
