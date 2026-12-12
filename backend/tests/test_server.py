@@ -136,6 +136,14 @@ class ServerTest(unittest.TestCase):
         self.assertNotIn("__ASSET_VERSION__", html)
         self.assertIn("app.js?v=", html)
 
+    def test_version_endpoint_matches_html(self):
+        status, data = self._request("GET", "/api/version")
+        self.assertEqual(status, 200)
+        self.assertTrue(data["version"])
+        with urllib.request.urlopen(self.base + "/") as resp:
+            html = resp.read().decode("utf-8")
+        self.assertIn('name="app-version" content="%s"' % data["version"], html)
+
     def test_assets_support_etag(self):
         with urllib.request.urlopen(self.base + "/app.js") as resp:
             etag = resp.headers.get("ETag")

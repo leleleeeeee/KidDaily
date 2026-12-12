@@ -1024,6 +1024,51 @@
     });
   }
 
+  // ------------------------------------------------------------ 版本更新提示
+
+  var updateBanner = null;
+  var appVersion = null;
+
+  function initVersionWatch() {
+    var meta = document.querySelector('meta[name="app-version"]');
+    if (!meta) {
+      return;
+    }
+    appVersion = meta.getAttribute('content');
+    setInterval(checkVersion, 60000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {
+        checkVersion();
+      }
+    });
+  }
+
+  function checkVersion() {
+    if (!appVersion || document.hidden) {
+      return;
+    }
+    fetch(API + '/version', { cache: 'no-store' }).then(function (resp) {
+      return resp.json();
+    }).then(function (data) {
+      if (data && data.version && data.version !== appVersion) {
+        showUpdateBanner();
+      }
+    }).catch(function () {
+      // 网络波动时忽略
+    });
+  }
+
+  function showUpdateBanner() {
+    if (updateBanner) {
+      return;
+    }
+    updateBanner = el('div', 'update-banner', '有新版本，点这里刷新');
+    updateBanner.addEventListener('click', function () {
+      window.location.reload();
+    });
+    document.body.appendChild(updateBanner);
+  }
+
   // ------------------------------------------------------------ 提示
 
   var toastTimer = null;
@@ -1046,6 +1091,7 @@
     bindTabs();
     bindCalendar();
     bindParent();
+    initVersionWatch();
     refreshVoices();
     if (window.speechSynthesis) {
       window.speechSynthesis.onvoiceschanged = function () {

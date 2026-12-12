@@ -555,6 +555,20 @@ body.other-view .keypad {
   transform: translateX(-50%) translateY(0);
 }
 
+.update-banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  background: #4a7cf6;
+  color: #ffffff;
+  font-size: 16px;
+  padding: 10px 18px;
+  border-radius: 20px;
+  box-shadow: 0 4px 12px rgba(74, 124, 246, 0.35);
+}
+
 .celebrate {
   position: fixed;
   top: 0;

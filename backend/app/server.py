@@ -94,6 +94,10 @@ def create_server(config):
                 if method == "GET" and path == "/api/health":
                     return self.send_json({"ok": True})
 
+                if method == "GET" and path == "/api/version":
+                    version = _asset_version(os.path.realpath(cfg.frontend_dir))
+                    return self.send_json({"version": version})
+
                 if method == "GET" and path == "/api/today":
                     day = service.today()
                     service.backup_if_needed(conn, cfg.data_dir, day)
