@@ -803,12 +803,16 @@ body.other-view .keypad {
 }
 
 .stroke-path {
-  fill: #dbe1ea;
+  fill: #2f3542;
   transition: fill 0.15s;
 }
 
-.stroke-path.played {
-  fill: #374151;
+.stroke-svg.playing .stroke-path {
+  fill: #e5eaf2;
+}
+
+.stroke-svg.playing .stroke-path.played {
+  fill: #2f3542;
 }
 
 .replay {

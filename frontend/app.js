@@ -222,7 +222,7 @@
 
   function pageTitle(page) {
     if (page.bonus) {
-      return '加餐 · 认字识字';
+      return '认字识字';
     }
     if (page.kind === 'math') {
       var mathPages = state.today.pages.filter(function (p) {
@@ -563,15 +563,24 @@
   }
 
   function playStrokes(box) {
+    var svg = box.querySelector('.stroke-svg');
+    if (!svg) {
+      return;
+    }
     var paths = box.querySelectorAll('.stroke-path');
     for (var i = 0; i < paths.length; i++) {
       paths[i].classList.remove('played');
     }
+    svg.classList.add('playing');
     box._playToken = (box._playToken || 0) + 1;
     var token = box._playToken;
     var index = 0;
     function step() {
-      if (box._playToken !== token || index >= paths.length) {
+      if (box._playToken !== token) {
+        return;
+      }
+      if (index >= paths.length) {
+        svg.classList.remove('playing');
         return;
       }
       paths[index].classList.add('played');
