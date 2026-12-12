@@ -12,12 +12,3 @@ services:
       - ./data:/data
     restart: unless-stopped
     pull_policy: always
-
-  # 每小时检查一次新镜像，有更新时自动重建 kiddaily
-  watchtower:
-    image: containrrr/watchtower
-    container_name: kiddaily-watchtower
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    command: --interval 3600 kiddaily
-    restart: unless-stopped

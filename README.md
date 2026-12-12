@@ -127,7 +127,12 @@ KidDaily/
 1. 在 NAS 上建一个目录，例如 `docker/KidDaily`，把 `docker-compose.nas.yml` 放进去。
 2. 打开绿联 Docker 的「Compose / 项目」→ 新建项目 → 粘贴 yaml → 部署。
 3. 浏览器打开 `http://<NAS-IP>:8080` 即可使用。
-4. 更新：容器里的 watchtower 每小时自动拉取新镜像并重启；也可以在项目里手动「拉取镜像 → 重建」。
+
+更新版本（手动）：
+
+1. 在绿联 Docker 里对 `kiddaily` 项目点「拉取镜像」，或重新部署 `docker-compose.nas.yml`（`pull_policy: always` 会自动拉最新镜像）。
+2. 拉取完成后「重建 / 重新部署」容器。
+3. iPad 刷新页面。
 
 说明：
 
