@@ -7,6 +7,7 @@
   var state = {
     today: null,
     currentPageId: null,
+    viewPageId: null,
     nextPageId: null,
     answers: {},
     locked: {},
@@ -70,17 +71,25 @@
 
   // ------------------------------------------------------------ 今日任务
 
-  function currentPage() {
-    if (!state.today || state.currentPageId === null) {
+  function findPage(id) {
+    var found = null;
+    if (!state.today || id === null) {
       return null;
     }
-    var found = null;
     state.today.pages.forEach(function (page) {
-      if (page.id === state.currentPageId) {
+      if (page.id === id) {
         found = page;
       }
     });
     return found;
+  }
+
+  function currentPage() {
+    return findPage(state.currentPageId);
+  }
+
+  function viewedPage() {
+    return findPage(state.viewPageId);
   }
 
   function findQuestion(id) {
@@ -102,6 +111,7 @@
     return api('GET', '/today').then(function (data) {
       state.today = data;
       state.currentPageId = data.current_page_id;
+      state.viewPageId = data.current_page_id;
       state.nextPageId = data.current_page_id;
       state.pagePassed = false;
       state.selectedMath = null;
@@ -171,6 +181,7 @@
       if (!page.unlocked) {
         chip.classList.add('locked');
       }
+      addChip(page, chip);
       strip.appendChild(chip);
     });
     var bonus = null;
@@ -179,7 +190,7 @@
         bonus = p;
       }
     });
-    if (bonus && bonus.unlocked) {
+    if (bonus) {
       var bonusChip = el('div', 'page-chip bonus', '识字');
       if (bonus.passed) {
         bonusChip.classList.add('passed');
@@ -187,12 +198,26 @@
       } else if (bonus.id === state.currentPageId) {
         bonusChip.classList.add('current');
       }
+      if (!bonus.unlocked) {
+        bonusChip.classList.add('locked');
+      }
+      addChip(bonus, bonusChip);
       strip.appendChild(bonusChip);
     }
     strip.appendChild(el(
       'div', 'page-count',
       '第 ' + state.today.progress.passed_pages + '/' + state.today.progress.total_pages + ' 页完成'
     ));
+  }
+
+  function addChip(page, chip) {
+    if (page.id === state.viewPageId) {
+      chip.classList.add('viewed');
+    }
+    chip.addEventListener('click', function () {
+      state.viewPageId = page.id;
+      refresh();
+    });
   }
 
   function pageTitle(page) {
@@ -217,7 +242,7 @@
   function renderPage() {
     var container = $('page-container');
     container.innerHTML = '';
-    var page = currentPage();
+    var page = viewedPage();
     if (!page) {
       var done = el('div', 'done-card');
       done.appendChild(el('div', 'done-emoji', '🎉'));
@@ -228,11 +253,12 @@
       container.appendChild(done);
       return;
     }
+    var editable = page.id === state.currentPageId && !state.pagePassed;
     container.appendChild(el('h2', 'section-title', pageTitle(page)));
     if (page.kind === 'math') {
-      renderMathPage(page);
+      renderMathPage(page, editable);
     } else if (page.kind === 'sudoku') {
-      renderSudokuPage(page);
+      renderSudokuPage(page, editable);
     } else {
       renderLiteracyPage(page);
     }
@@ -240,7 +266,7 @@
 
   // ------------------------------------------------------------ 数学
 
-  function renderMathPage(page) {
+  function renderMathPage(page, editable) {
     var grid = el('div', 'math-grid');
     page.items.forEach(function (q) {
       var locked = !!state.locked[q.id];
@@ -263,7 +289,7 @@
         card.appendChild(slot);
       }
       card.addEventListener('click', function () {
-        if (locked) {
+        if (!editable || locked) {
           return;
         }
         state.selectedMath = q.id;
@@ -321,7 +347,7 @@
     return conflicts;
   }
 
-  function renderSudokuPage(page) {
+  function renderSudokuPage(page, editable) {
     var area = el('div', 'sudoku-area');
     page.items.forEach(function (q) {
       var locked = !!state.locked[q.id];
@@ -353,7 +379,7 @@
             cell.classList.add('conflict');
           }
           cell.addEventListener('click', function () {
-            if (locked || given) {
+            if (!editable || locked || given) {
               return;
             }
             state.selectedSudoku = { qid: q.id, index: index };
@@ -564,14 +590,24 @@
   function renderActions() {
     var submit = $('submit-btn');
     var next = $('next-btn');
+    var back = $('back-btn');
     var hint = $('submit-hint');
-    var page = currentPage();
+    var page = viewedPage();
     if (!page) {
       submit.style.display = 'none';
       next.style.display = 'none';
+      back.style.display = 'none';
       hint.textContent = '';
       return;
     }
+    if (page.id !== state.currentPageId) {
+      submit.style.display = 'none';
+      next.style.display = 'none';
+      back.style.display = 'inline-block';
+      hint.textContent = page.passed ? '这一页已完成，可以翻看' : '这一页还没解锁，先完成前面的页面';
+      return;
+    }
+    back.style.display = 'none';
     if (state.pagePassed) {
       submit.style.display = 'none';
       next.style.display = 'inline-block';
@@ -600,8 +636,9 @@
   // ------------------------------------------------------------ 数字键盘
 
   function renderKeypadForPage() {
-    var page = currentPage();
-    var show = !!(page && !state.pagePassed && (page.kind === 'math' || page.kind === 'sudoku'));
+    var page = viewedPage();
+    var editable = !!page && page.id === state.currentPageId && !state.pagePassed;
+    var show = !!(editable && (page.kind === 'math' || page.kind === 'sudoku'));
     document.body.classList.toggle('hide-keypad', !show);
     if (!show) {
       $('keypad').innerHTML = '';
@@ -1004,6 +1041,10 @@
       };
     }
     $('submit-btn').addEventListener('click', submitPage);
+    $('back-btn').addEventListener('click', function () {
+      state.viewPageId = state.currentPageId;
+      refresh();
+    });
     $('next-btn').addEventListener('click', function () {
       loadToday().catch(function (err) {
         toast('加载失败：' + err.message);

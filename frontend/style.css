@@ -319,6 +319,11 @@ body.today-view main {
   color: #9ca3af;
 }
 
+.submit-row .btn-ghost {
+  font-size: 20px;
+  padding: 10px 20px;
+}
+
 /* ---------------------------------------------------------- 数字键盘 */
 
 .keypad {
@@ -661,6 +666,10 @@ body.other-view .keypad {
 
 .page-chip.locked {
   opacity: 0.45;
+}
+
+.page-chip.viewed {
+  box-shadow: 0 0 0 3px rgba(74, 124, 246, 0.35);
 }
 
 .page-chip.bonus {
