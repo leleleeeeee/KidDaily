@@ -862,6 +862,14 @@ body.other-view .keypad {
   margin: 4px 0 12px;
 }
 
+.poem-actions {
+  margin: 0 0 12px;
+}
+
+.poem-actions .speaker {
+  margin: 0 5px;
+}
+
 .poem-line {
   display: flex;
   flex-wrap: wrap;

@@ -404,10 +404,28 @@
 
   function renderPoemPage(page) {
     var container = $('page-container');
+    var canSpeak = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+    var mandarin = canSpeak ? findVoice(['zh-cn', 'zh-hans', 'cmn']) : null;
+    var cantonese = canSpeak ? findVoice(['yue', 'zh-hk']) : null;
     page.items.forEach(function (q) {
       var card = el('div', 'poem-card');
       card.appendChild(el('div', 'poem-title', q.prompt.title));
       card.appendChild(el('div', 'poem-author', '【' + q.prompt.author + '】'));
+      if (canSpeak) {
+        var actions = el('div', 'poem-actions');
+        actions.appendChild(speakerButton('普', function () {
+          speak(q.prompt.lines.join(''), mandarin);
+        }));
+        var yueButton = speakerButton('粤', function () {
+          speak(q.prompt.lines.join(''), cantonese);
+        });
+        if (!cantonese) {
+          yueButton.disabled = true;
+          yueButton.classList.add('disabled');
+        }
+        actions.appendChild(yueButton);
+        card.appendChild(actions);
+      }
       q.prompt.lines.forEach(function (line) {
         var row = el('div', 'poem-line');
         line.split('').forEach(function (char) {
@@ -419,7 +437,7 @@
         });
         card.appendChild(row);
       });
-      card.appendChild(el('div', 'poem-hint', '在练习本上抄写一遍，注意笔顺和标点'));
+      card.appendChild(el('div', 'poem-hint', '先听一遍，再在练习本上抄写，注意笔顺和标点'));
       container.appendChild(card);
     });
   }
