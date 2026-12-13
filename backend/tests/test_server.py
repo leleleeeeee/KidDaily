@@ -97,6 +97,26 @@ class ServerTest(unittest.TestCase):
         status, _ = self._request("POST", "/api/submit", {"page_id": 999999, "answers": {}})
         self.assertEqual(status, 404)
 
+    def test_practice_api(self):
+        status, data = self._request("POST", "/api/practice", {"kind": "math", "level": "1", "count": 3})
+        self.assertEqual(status, 200)
+        page = data["page"]
+        self.assertEqual(page["kind"], "math")
+        self.assertEqual(len(page["items"]), 3)
+        answers = {}
+        for q in page["items"]:
+            prompt = q["prompt"]
+            answers[str(q["id"])] = (
+                prompt["a"] + prompt["b"] if prompt["op"] == "+" else prompt["a"] - prompt["b"]
+            )
+        status, result = self._request("POST", "/api/submit", {"page_id": page["id"], "answers": answers})
+        self.assertEqual(status, 200)
+        self.assertTrue(result["page_passed"])
+        self.assertIsNone(result["checkin"])
+
+        status, _ = self._request("POST", "/api/practice", {"kind": "bad"})
+        self.assertEqual(status, 400)
+
     def test_parent_pin(self):
         status, _ = self._request("GET", "/api/parent/settings", headers={"X-Parent-Pin": "0000"})
         self.assertEqual(status, 403)

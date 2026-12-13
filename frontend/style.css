@@ -1050,6 +1050,35 @@ body.other-view .keypad {
   }
 }
 
+.practice-btn {
+  margin-top: 16px;
+}
+
+.practice-card {
+  min-width: 320px;
+  text-align: left;
+}
+
+.practice-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.practice-card .btn-primary {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.practice-card .btn-ghost {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  font-size: 17px;
+  padding: 10px;
+}
+
 /* ---------------------------------------------------------- 完成卡片 */
 
 .done-card {

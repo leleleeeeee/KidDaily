@@ -85,6 +85,24 @@
 
   <div id="toast" class="toast"></div>
 
+  <div id="practice-modal" class="char-modal hidden">
+    <div class="char-modal-card practice-card">
+      <div class="practice-title">自由练习</div>
+      <label class="field-label" for="practice-kind">题型</label>
+      <select id="practice-kind" class="select">
+        <option value="math">数学</option>
+        <option value="sudoku">数独</option>
+        <option value="chinese">语文</option>
+      </select>
+      <label class="field-label" for="practice-level">难度</label>
+      <select id="practice-level" class="select"></select>
+      <label class="field-label" for="practice-count">数量</label>
+      <select id="practice-count" class="select"></select>
+      <button type="button" id="practice-start" class="btn-primary">开始练习</button>
+      <button type="button" id="practice-cancel" class="btn-ghost">取消</button>
+    </div>
+  </div>
+
   <div id="char-modal" class="char-modal hidden">
     <div class="char-modal-card">
       <div id="char-modal-char" class="char-modal-char"></div>

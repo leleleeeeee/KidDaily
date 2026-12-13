@@ -104,6 +104,22 @@ def create_server(config):
                     service.backup_if_needed(conn, cfg.data_dir, day)
                     return self.send_json(service.get_today(conn, day))
 
+                if method == "POST" and path == "/api/practice":
+                    data = self.read_json() or {}
+                    kind = data.get("kind")
+                    if kind not in ("math", "sudoku", "chinese"):
+                        return self.send_json({"error": "题型不对"}, 400)
+                    level = data.get("level", "auto")
+                    if not isinstance(level, str):
+                        level = str(level)
+                    count = data.get("count")
+                    if count is not None and (
+                        isinstance(count, bool) or not isinstance(count, int) or not (1 <= count <= 20)
+                    ):
+                        return self.send_json({"error": "数量不对"}, 400)
+                    page = service.create_practice_page(conn, kind, level, count)
+                    return self.send_json({"page": page})
+
                 if method == "POST" and path == "/api/submit":
                     data = self.read_json()
                     if data is None:
@@ -114,8 +130,11 @@ def create_server(config):
                         return self.send_json({"error": "缺少页码"}, 400)
                     if not isinstance(answers, dict):
                         return self.send_json({"error": "缺少答案"}, 400)
+                    page_row = conn.execute("SELECT day FROM pages WHERE id = ?", (page_id,)).fetchone()
+                    if not page_row:
+                        return self.send_json({"error": "这一页不存在"}, 404)
                     try:
-                        result = service.submit_page(conn, service.today(), page_id, answers)
+                        result = service.submit_page(conn, page_row["day"], page_id, answers)
                     except service.PageNotFound:
                         return self.send_json({"error": "这一页不存在"}, 404)
                     except service.PageLocked:

@@ -14,6 +14,8 @@
     selectedMath: null,
     selectedSudoku: null,
     pagePassed: false,
+    practicePage: null,
+    practicePassed: false,
     modalChar: null,
     parentPin: null,
     calendarMonth: null,
@@ -95,22 +97,30 @@
 
   function findQuestion(id) {
     var found = null;
-    if (!state.today) {
-      return null;
+    if (state.today) {
+      state.today.pages.forEach(function (page) {
+        page.items.forEach(function (q) {
+          if (q.id === id) {
+            found = q;
+          }
+        });
+      });
     }
-    state.today.pages.forEach(function (page) {
-      page.items.forEach(function (q) {
+    if (!found && state.practicePage) {
+      state.practicePage.items.forEach(function (q) {
         if (q.id === id) {
           found = q;
         }
       });
-    });
+    }
     return found;
   }
 
   function loadToday() {
     return api('GET', '/today').then(function (data) {
       state.today = data;
+      state.practicePage = null;
+      state.practicePassed = false;
       state.currentPageId = data.current_page_id;
       state.viewPageId = data.current_page_id;
       state.nextPageId = data.current_page_id;
@@ -225,6 +235,11 @@
   function renderPage() {
     var container = $('page-container');
     container.innerHTML = '';
+    if (state.practicePage) {
+      container.appendChild(el('h2', 'section-title', '自由练习 · ' + kindLabel(state.practicePage)));
+      renderKind(state.practicePage, !state.practicePassed);
+      return;
+    }
     var page = viewedPage();
     if (!page) {
       var done = el('div', 'done-card');
@@ -233,11 +248,19 @@
       if (state.today.checkin.passed) {
         done.appendChild(el('div', 'done-sub', '连续打卡 ' + state.today.checkin.streak + ' 天'));
       }
+      var practice = el('button', 'btn-primary practice-btn', '自由练习');
+      practice.type = 'button';
+      practice.addEventListener('click', openPracticeModal);
+      done.appendChild(practice);
       container.appendChild(done);
       return;
     }
     var editable = page.id === state.currentPageId && !state.pagePassed;
     container.appendChild(el('h2', 'section-title', pageTitle(page)));
+    renderKind(page, editable);
+  }
+
+  function renderKind(page, editable) {
     if (page.kind === 'math') {
       renderMathPage(page, editable);
     } else if (page.kind === 'sudoku') {
@@ -247,6 +270,19 @@
     } else {
       renderLiteracyPage(page);
     }
+  }
+
+  function kindLabel(page) {
+    if (page.kind === 'math') {
+      return '数学';
+    }
+    if (page.kind === 'sudoku') {
+      return '数独';
+    }
+    if (page.kind === 'poem') {
+      return '古诗抄写';
+    }
+    return '识字';
   }
 
   // ------------------------------------------------------------ 数学
@@ -773,7 +809,8 @@
     var next = $('next-btn');
     var back = $('back-btn');
     var hint = $('submit-hint');
-    var page = viewedPage();
+    var practice = state.practicePage;
+    var page = practice || viewedPage();
     if (!page) {
       submit.style.display = 'none';
       next.style.display = 'none';
@@ -781,19 +818,30 @@
       hint.textContent = '';
       return;
     }
-    if (page.id !== state.currentPageId) {
+    var passed = practice ? state.practicePassed : state.pagePassed;
+    if (practice) {
+      back.style.display = 'inline-block';
+      back.textContent = '返回今日';
+    } else if (page.id !== state.currentPageId) {
       submit.style.display = 'none';
       next.style.display = 'none';
       back.style.display = 'inline-block';
+      back.textContent = '回到当前页';
       hint.textContent = page.passed ? '这一页已完成，可以翻看' : '这一页还没解锁，先完成前面的页面';
       return;
+    } else {
+      back.style.display = 'none';
     }
-    back.style.display = 'none';
-    if (state.pagePassed) {
+    if (passed) {
       submit.style.display = 'none';
       next.style.display = 'inline-block';
-      next.textContent = state.nextPageId === null ? '完成' : '下一页';
-      hint.textContent = '本页全对，真棒！';
+      if (practice) {
+        next.textContent = '再来一页';
+        hint.textContent = '练习完成！';
+      } else {
+        next.textContent = state.nextPageId === null ? '完成' : '下一页';
+        hint.textContent = '本页全对，真棒！';
+      }
       return;
     }
     if (page.kind === 'literacy' || page.kind === 'poem') {
@@ -817,8 +865,10 @@
   // ------------------------------------------------------------ 数字键盘
 
   function renderKeypadForPage() {
-    var page = viewedPage();
-    var editable = !!page && page.id === state.currentPageId && !state.pagePassed;
+    var page = state.practicePage || viewedPage();
+    var editable = !!page && (state.practicePage
+      ? !state.practicePassed
+      : page.id === state.currentPageId && !state.pagePassed);
     var show = !!(editable && (page.kind === 'math' || page.kind === 'sudoku'));
     document.body.classList.toggle('hide-keypad', !show);
     if (!show) {
@@ -831,7 +881,7 @@
   function renderKeypad() {
     var pad = $('keypad');
     pad.innerHTML = '';
-    var page = currentPage();
+    var page = state.practicePage || currentPage();
     var sudokuMode = !!(page && page.kind === 'sudoku');
     var sudokuSize = 4;
     if (sudokuMode && page.items.length && page.items[0].prompt.size) {
@@ -908,8 +958,9 @@
   // ------------------------------------------------------------ 提交判分
 
   function submitPage() {
-    var page = currentPage();
-    if (!page || state.pagePassed) {
+    var inPractice = !!state.practicePage;
+    var page = state.practicePage || currentPage();
+    if (!page || (inPractice ? state.practicePassed : state.pagePassed)) {
       return;
     }
     var payload = {};
@@ -938,11 +989,48 @@
     }
     $('submit-btn').disabled = true;
     api('POST', '/submit', { page_id: page.id, answers: payload }).then(function (result) {
-      applyPageResults(page, result);
+      if (inPractice) {
+        applyPracticeResults(page, result);
+      } else {
+        applyPageResults(page, result);
+      }
     }).catch(function (err) {
       toast(err.message || '提交失败，请再试一次');
       renderActions();
     });
+  }
+
+  function applyPracticeResults(page, result) {
+    var wrong = 0;
+    result.results.forEach(function (r) {
+      if (r.correct) {
+        state.locked[r.id] = true;
+        return;
+      }
+      wrong += 1;
+      var q = findQuestion(r.id);
+      if (!q || r.missing) {
+        return;
+      }
+      if (q.kind === 'math') {
+        state.answers[r.id] = '';
+      } else if (q.kind === 'sudoku') {
+        state.answers[r.id] = q.prompt.puzzle.slice();
+      }
+    });
+    state.practicePassed = result.page_passed;
+    state.selectedSudoku = null;
+    var nextMath = null;
+    page.items.forEach(function (q) {
+      if (!nextMath && q.kind === 'math' && !state.locked[q.id]) {
+        nextMath = q.id;
+      }
+    });
+    state.selectedMath = nextMath;
+    renderAll();
+    if (wrong > 0) {
+      toast('还有 ' + wrong + ' 题要改');
+    }
   }
 
   function applyPageResults(page, result) {
@@ -999,6 +1087,77 @@
     } else if (wrong > 0) {
       toast('还有 ' + wrong + ' 题要重做');
     }
+  }
+
+  // ------------------------------------------------------------ 自由练习
+
+  function openPracticeModal() {
+    $('practice-modal').classList.remove('hidden');
+    renderPracticeOptions();
+  }
+
+  function closePracticeModal() {
+    $('practice-modal').classList.add('hidden');
+  }
+
+  function renderPracticeOptions() {
+    var kind = $('practice-kind').value;
+    var levelSelect = $('practice-level');
+    var countSelect = $('practice-count');
+    levelSelect.innerHTML = '';
+    countSelect.innerHTML = '';
+    fillSelect(levelSelect, LEVEL_OPTIONS[kind] || LEVEL_OPTIONS.auto);
+    fillSelect(countSelect, COUNT_OPTIONS[kind] || COUNT_OPTIONS.auto);
+  }
+
+  function fillSelect(select, options) {
+    options.forEach(function (pair) {
+      var option = el('option', null, pair[1]);
+      option.value = pair[0];
+      select.appendChild(option);
+    });
+  }
+
+  function startPractice() {
+    var countValue = $('practice-count').value;
+    api('POST', '/practice', {
+      kind: $('practice-kind').value,
+      level: $('practice-level').value,
+      count: countValue === '' ? null : parseInt(countValue, 10)
+    }).then(function (data) {
+      closePracticeModal();
+      enterPractice(data.page);
+    }).catch(function (err) {
+      toast('练习生成失败：' + err.message);
+    });
+  }
+
+  function enterPractice(page) {
+    state.practicePage = page;
+    state.practicePassed = false;
+    state.selectedMath = null;
+    state.selectedSudoku = null;
+    page.items.forEach(function (q) {
+      if (q.kind === 'sudoku' && !state.answers[q.id]) {
+        state.answers[q.id] = q.prompt.puzzle.slice();
+      }
+    });
+    if (page.kind === 'math') {
+      page.items.forEach(function (q) {
+        if (!state.selectedMath) {
+          state.selectedMath = q.id;
+        }
+      });
+    }
+    renderAll();
+  }
+
+  function exitPractice() {
+    state.practicePage = null;
+    state.practicePassed = false;
+    state.selectedMath = null;
+    state.selectedSudoku = null;
+    renderAll();
   }
 
   function showCelebration(checkin) {
@@ -1357,8 +1516,8 @@
     if (!state.today || !document.body.classList.contains('today-view')) {
       return;
     }
-    var key = state.viewPageId + ':' + window.innerWidth + 'x' + window.innerHeight +
-      ':' + (window.HANZI_DATA ? 1 : 0);
+    var key = (state.practicePage ? 'practice-' + state.practicePage.id : state.viewPageId) + ':' +
+      window.innerWidth + 'x' + window.innerHeight + ':' + (window.HANZI_DATA ? 1 : 0);
     if (key === fitKey) {
       return;
     }
@@ -1410,13 +1569,29 @@
     }
     $('submit-btn').addEventListener('click', submitPage);
     $('back-btn').addEventListener('click', function () {
+      if (state.practicePage) {
+        exitPractice();
+        return;
+      }
       state.viewPageId = state.currentPageId;
       refresh();
     });
     $('next-btn').addEventListener('click', function () {
+      if (state.practicePage) {
+        openPracticeModal();
+        return;
+      }
       loadToday().catch(function (err) {
         toast('加载失败：' + err.message);
       });
+    });
+    $('practice-kind').addEventListener('change', renderPracticeOptions);
+    $('practice-start').addEventListener('click', startPractice);
+    $('practice-cancel').addEventListener('click', closePracticeModal);
+    $('practice-modal').addEventListener('click', function (event) {
+      if (event.target === $('practice-modal')) {
+        closePracticeModal();
+      }
     });
     $('celebrate-close').addEventListener('click', function () {
       $('celebrate').classList.add('hidden');

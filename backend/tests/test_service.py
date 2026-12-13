@@ -180,6 +180,23 @@ class ServiceTest(unittest.TestCase):
         self.assertIn(count, service.MATH_COUNTS)
         self.assertEqual(count, 3)
 
+    def test_practice_page(self):
+        page = service.create_practice_page(self.conn, "math", "1", 6)
+        self.assertEqual(page["kind"], "math")
+        self.assertEqual(len(page["items"]), 6)
+        # 练习页不进入当天的任务
+        today = service.get_today(self.conn, WEEKEND)
+        self.assertNotIn(page["id"], [p["id"] for p in today["pages"]])
+
+        day = self.conn.execute("SELECT day FROM pages WHERE id = ?", (page["id"],)).fetchone()["day"]
+        answers = {}
+        for q in self.conn.execute("SELECT * FROM questions WHERE page_id = ?", (page["id"],)):
+            answers[str(q["id"])] = json.loads(q["answer"])["value"]
+        result = service.submit_page(self.conn, day, page["id"], answers)
+        self.assertTrue(result["page_passed"])
+        self.assertIsNone(result["checkin"])
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM checkins").fetchone()[0], 0)
+
     def test_plan_round_trip(self):
         plan = [{"kind": "sudoku", "level": "7", "count": 1}]
         service.update_parent_settings(self.conn, weekend_plan=plan)

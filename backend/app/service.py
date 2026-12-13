@@ -16,6 +16,8 @@ from .generators import literacy, math_gen, poem, sudoku
 
 BACKUP_KEEP = 30
 
+PRACTICE_PREFIX = "practice-"
+
 CHINESE_ACTIVITIES = ("literacy", "poem")
 
 # 这两种页面无法自动判分，由孩子写完确认
@@ -191,6 +193,7 @@ def _create_page(conn, day, kind, seq, rng, level, count, created):
     else:
         for index, (prompt, answer) in enumerate(literacy.generate_items(rng, count), 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
+    return page_id
 
 
 def _insert_question(conn, page_id, day, kind, seq, difficulty, prompt, answer, created):
@@ -270,6 +273,8 @@ def _page_passed(conn, page_id):
 
 
 def _page_unlocked(conn, day, page):
+    if day.startswith(PRACTICE_PREFIX):
+        return True
     previous = conn.execute(
         "SELECT id FROM pages WHERE day = ? AND seq < ? ORDER BY seq",
         (day, page["seq"]),
@@ -282,6 +287,55 @@ def _all_required_passed(conn, day):
     return bool(rows) and all(_page_passed(conn, row["id"]) for row in rows)
 
 
+def _page_payload(conn, page):
+    """把一页序列化成前端需要的结构（不含每天的任务状态）。"""
+    questions = conn.execute(
+        "SELECT * FROM questions WHERE page_id = ? ORDER BY seq", (page["id"],)
+    ).fetchall()
+    is_self_check = page["kind"] in SELF_CHECK_KINDS
+    completed = is_self_check and _page_completed(conn, page["id"])
+    items = []
+    solved_count = 0
+    for q in questions:
+        if is_self_check:
+            solved = completed
+            wrong = 0
+        else:
+            solved = _is_solved(conn, q["id"])
+            wrong = conn.execute(
+                "SELECT COUNT(*) AS c FROM attempts WHERE question_id = ? AND is_correct = 0",
+                (q["id"],),
+            ).fetchone()["c"]
+        if solved:
+            solved_count += 1
+        prompt = json.loads(q["prompt"])
+        if q["kind"] == "literacy" and "words" not in prompt:
+            prompt["words"] = literacy.WORDS.get(prompt.get("char"), [])
+        item = {
+            "id": q["id"],
+            "kind": q["kind"],
+            "seq": q["seq"],
+            "prompt": prompt,
+            "solved": solved,
+            "wrong_count": wrong,
+        }
+        if solved and q["kind"] == "sudoku":
+            item["solution"] = json.loads(q["answer"])["solution"]
+        items.append(item)
+
+    if is_self_check:
+        passed = completed
+    else:
+        passed = bool(questions) and solved_count == len(questions)
+    return {
+        "id": page["id"],
+        "kind": page["kind"],
+        "seq": page["seq"],
+        "passed": passed,
+        "items": items,
+    }
+
+
 def get_today(conn, day):
     ensure_day(conn, day)
     pages = conn.execute("SELECT * FROM pages WHERE day = ? ORDER BY seq", (day,)).fetchall()
@@ -289,56 +343,11 @@ def get_today(conn, day):
     result_pages = []
     all_previous_passed = True
     for page in pages:
-        questions = conn.execute(
-            "SELECT * FROM questions WHERE page_id = ? ORDER BY seq", (page["id"],)
-        ).fetchall()
-        is_self_check = page["kind"] in SELF_CHECK_KINDS
-        completed = is_self_check and _page_completed(conn, page["id"])
-        items = []
-        solved_count = 0
-        for q in questions:
-            if is_self_check:
-                solved = completed
-                wrong = 0
-            else:
-                solved = _is_solved(conn, q["id"])
-                wrong = conn.execute(
-                    "SELECT COUNT(*) AS c FROM attempts WHERE question_id = ? AND is_correct = 0",
-                    (q["id"],),
-                ).fetchone()["c"]
-            if solved:
-                solved_count += 1
-            prompt = json.loads(q["prompt"])
-            if q["kind"] == "literacy" and "words" not in prompt:
-                prompt["words"] = literacy.WORDS.get(prompt.get("char"), [])
-            item = {
-                "id": q["id"],
-                "kind": q["kind"],
-                "seq": q["seq"],
-                "prompt": prompt,
-                "solved": solved,
-                "wrong_count": wrong,
-            }
-            if solved and q["kind"] == "sudoku":
-                item["solution"] = json.loads(q["answer"])["solution"]
-            items.append(item)
-
-        if is_self_check:
-            passed = completed
-        else:
-            passed = bool(questions) and solved_count == len(questions)
-        unlocked = all_previous_passed
-        if not passed:
+        payload = _page_payload(conn, page)
+        payload["unlocked"] = all_previous_passed
+        if not payload["passed"]:
             all_previous_passed = False
-
-        result_pages.append({
-            "id": page["id"],
-            "kind": page["kind"],
-            "seq": page["seq"],
-            "passed": passed,
-            "unlocked": unlocked,
-            "items": items,
-        })
+        result_pages.append(payload)
 
     passed_pages = len([p for p in result_pages if p["passed"]])
     current = None
@@ -356,6 +365,33 @@ def get_today(conn, day):
         "checkin": checkin,
         "progress": {"passed_pages": passed_pages, "total_pages": len(result_pages)},
     }
+
+
+# ---------------------------------------------------------------- 自由练习
+
+def create_practice_page(conn, kind, level="auto", count=None):
+    """生成一页自由练习（不参与打卡），返回页面数据。"""
+    rng = random.Random()
+    spec = {"kind": kind, "level": level or "auto", "count": count}
+    page_kind, page_level, page_count = _resolve_spec(rng, spec)
+    day = PRACTICE_PREFIX + dt.datetime.now().strftime("%Y%m%d%H%M%S%f")
+    created = dt.datetime.now().isoformat(timespec="seconds")
+    page_id = _create_page(conn, day, page_kind, 1, rng, page_level, page_count, created)
+    conn.commit()
+    _trim_practice_pages(conn)
+    page = conn.execute("SELECT * FROM pages WHERE id = ?", (page_id,)).fetchone()
+    return _page_payload(conn, page)
+
+
+def _trim_practice_pages(conn, keep=20):
+    rows = conn.execute(
+        "SELECT id FROM pages WHERE day LIKE ? ORDER BY id DESC LIMIT -1 OFFSET ?",
+        (PRACTICE_PREFIX + "%", keep),
+    ).fetchall()
+    for row in rows:
+        conn.execute("DELETE FROM pages WHERE id = ?", (row["id"],))
+    if rows:
+        conn.commit()
 
 
 # ---------------------------------------------------------------- 判分与打卡
@@ -385,7 +421,9 @@ def _evaluate(question, raw):
 
 
 def submit_page(conn, day, page_id, answers):
-    ensure_day(conn, day)
+    is_practice = day.startswith(PRACTICE_PREFIX)
+    if not is_practice:
+        ensure_day(conn, day)
     page = conn.execute("SELECT * FROM pages WHERE id = ? AND day = ?", (page_id, day)).fetchone()
     if not page:
         raise PageNotFound()
@@ -422,6 +460,8 @@ def submit_page(conn, day, page_id, answers):
     conn.commit()
 
     page_passed = _page_passed(conn, page_id)
+    if is_practice:
+        return {"results": results, "page_passed": page_passed, "checkin": None, "next_page_id": None}
     newly_passed = False
     if page_passed and _all_required_passed(conn, day):
         newly_passed = _complete_checkin(conn, day)
