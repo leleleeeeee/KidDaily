@@ -236,6 +236,10 @@
     var container = $('page-container');
     container.innerHTML = '';
     if (state.practicePage) {
+      var backLink = el('button', 'back-link', '← 返回今日');
+      backLink.type = 'button';
+      backLink.addEventListener('click', exitPractice);
+      container.appendChild(backLink);
       container.appendChild(el('h2', 'section-title', '自由练习 · ' + kindLabel(state.practicePage)));
       renderKind(state.practicePage, !state.practicePassed);
       return;
@@ -807,30 +811,30 @@
   function renderActions() {
     var submit = $('submit-btn');
     var next = $('next-btn');
-    var back = $('back-btn');
+    var extra = $('extra-actions');
     var hint = $('submit-hint');
     var practice = state.practicePage;
     var page = practice || viewedPage();
+    extra.innerHTML = '';
     if (!page) {
       submit.style.display = 'none';
       next.style.display = 'none';
-      back.style.display = 'none';
       hint.textContent = '';
       return;
     }
     var passed = practice ? state.practicePassed : state.pagePassed;
-    if (practice) {
-      back.style.display = 'inline-block';
-      back.textContent = '返回今日';
-    } else if (page.id !== state.currentPageId) {
+    if (!practice && page.id !== state.currentPageId) {
       submit.style.display = 'none';
       next.style.display = 'none';
-      back.style.display = 'inline-block';
-      back.textContent = '回到当前页';
+      var back = el('button', 'back-link', '回到当前页');
+      back.type = 'button';
+      back.addEventListener('click', function () {
+        state.viewPageId = state.currentPageId;
+        refresh();
+      });
+      extra.appendChild(back);
       hint.textContent = page.passed ? '这一页已完成，可以翻看' : '这一页还没解锁，先完成前面的页面';
       return;
-    } else {
-      back.style.display = 'none';
     }
     if (passed) {
       submit.style.display = 'none';
@@ -1568,14 +1572,6 @@
       };
     }
     $('submit-btn').addEventListener('click', submitPage);
-    $('back-btn').addEventListener('click', function () {
-      if (state.practicePage) {
-        exitPractice();
-        return;
-      }
-      state.viewPageId = state.currentPageId;
-      refresh();
-    });
     $('next-btn').addEventListener('click', function () {
       if (state.practicePage) {
         openPracticeModal();

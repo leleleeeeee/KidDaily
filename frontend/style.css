@@ -344,9 +344,21 @@ body.today-view main {
   color: #9ca3af;
 }
 
-.submit-row .btn-ghost {
-  font-size: 20px;
-  padding: 10px 20px;
+.extra-actions {
+  margin-top: 8px;
+}
+
+.back-link {
+  display: inline-block;
+  font-size: 16px;
+  color: #6b7280;
+  background: transparent;
+  padding: 6px 2px;
+  margin: 0 0 4px;
+}
+
+.back-link:active {
+  color: #4a7cf6;
 }
 
 /* ---------------------------------------------------------- 数字键盘 */
