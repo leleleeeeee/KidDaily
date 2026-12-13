@@ -1502,6 +1502,13 @@
       addPlanPage('weekend');
     });
 
+    $('weekend-random').addEventListener('click', function () {
+      plans.weekend = plans.weekend.map(function () {
+        return { kind: 'auto', level: 'auto', count: null };
+      });
+      renderPlans();
+    });
+
     $('parent-reset').addEventListener('click', function () {
       if (!window.confirm('重新生成今天的题目？今天的记录会被清除。')) {
         return;
@@ -1606,6 +1613,40 @@
     return COUNT_OPTIONS[kind] || COUNT_OPTIONS.auto;
   }
 
+  function parseContent(value) {
+    if (value === 'auto') {
+      return { kind: 'auto', level: 'auto' };
+    }
+    var parts = value.split(':');
+    return { kind: parts[0], level: parts[1] };
+  }
+
+  function contentValue(spec) {
+    return spec.kind === 'auto' ? 'auto' : spec.kind + ':' + spec.level;
+  }
+
+  function contentSelect(className, spec) {
+    var select = el('select', 'plan-select ' + className);
+    var auto = el('option', null, '随机');
+    auto.value = 'auto';
+    select.appendChild(auto);
+    KIND_OPTIONS.forEach(function (pair) {
+      if (pair[0] === 'auto') {
+        return;
+      }
+      var group = document.createElement('optgroup');
+      group.label = pair[1];
+      (LEVEL_OPTIONS[pair[0]] || []).forEach(function (level) {
+        var option = el('option', null, level[1]);
+        option.value = pair[0] + ':' + level[0];
+        group.appendChild(option);
+      });
+      select.appendChild(group);
+    });
+    select.value = contentValue(spec);
+    return select;
+  }
+
   function renderPlans() {
     renderCurriculum();
     renderPlan(plans.weekend, $('weekend-plan'));
@@ -1660,20 +1701,14 @@
       var row = el('div', 'plan-row');
       row.appendChild(el('span', 'plan-index', String(index + 1)));
 
-      var kind = selectBox('plan-kind', KIND_OPTIONS, spec.kind);
-      kind.addEventListener('change', function () {
-        spec.kind = kind.value;
-        spec.level = 'auto';
+      var content = contentSelect('plan-content', spec);
+      content.addEventListener('change', function () {
+        var parsed = parseContent(content.value);
+        spec.kind = parsed.kind;
+        spec.level = parsed.level;
         renderPlans();
       });
-      row.appendChild(kind);
-
-      var level = selectBox('plan-level', LEVEL_OPTIONS[spec.kind] || LEVEL_OPTIONS.auto, spec.level);
-      level.addEventListener('change', function () {
-        spec.level = level.value;
-        renderPlans();
-      });
-      row.appendChild(level);
+      row.appendChild(content);
 
       var countValue = spec.count === null || spec.count === undefined ? '' : String(spec.count);
       var count = selectBox('plan-count', countOptionsFor(spec.kind, spec.level), countValue);

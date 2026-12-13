@@ -51,8 +51,12 @@ def main():
     body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     target.write_text(HEADER + "window.HANZI_DATA = " + body + ";\n", encoding="utf-8")
     print("已写入 %s：%d 个字，%.0f KB" % (target, len(data), target.stat().st_size / 1024))
-    if missing:
-        print("缺少笔顺数据（请从字表删除或补充）: %s" % " ".join(missing))
+    bank_missing = [char for char in missing if char in CHAR_BANK]
+    poem_missing = [char for char in missing if char not in CHAR_BANK]
+    if poem_missing:
+        print("古诗中这些字暂无笔顺数据（点开只显示大字）: %s" % " ".join(poem_missing))
+    if bank_missing:
+        print("字表缺少笔顺数据（请从字表删除或补充）: %s" % " ".join(bank_missing))
         return 1
     return 0
 
