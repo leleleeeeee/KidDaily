@@ -132,11 +132,11 @@ def _resolve_spec(rng, spec):
 
     if kind == "pinyin":
         page_level = _random_level(rng, pinyin.MAX_LEVEL) if level == "auto" else _safe_level(level, pinyin.MAX_LEVEL)
-        return "pinyin", page_level, count or DEFAULT_ITEM_COUNTS["pinyin"]
+        return "pinyin", page_level, min(count or DEFAULT_ITEM_COUNTS["pinyin"], 10)
 
     if kind == "english":
         page_level = _random_level(rng, english.MAX_LEVEL) if level == "auto" else _safe_level(level, english.MAX_LEVEL)
-        return "english", page_level, count or DEFAULT_ITEM_COUNTS["english"]
+        return "english", page_level, min(count or DEFAULT_ITEM_COUNTS["english"], 10)
 
     if kind == "chinese":
         activity = level if level in CHINESE_ACTIVITIES else rng.choice(CHINESE_ACTIVITIES)

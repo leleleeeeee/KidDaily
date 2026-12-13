@@ -5,16 +5,28 @@ from app.generators import english
 
 
 class EnglishTest(unittest.TestCase):
-    def test_generate_items_structure(self):
+    def test_each_level_is_single_type(self):
         rng = random.Random(11)
-        for level in english.LEVELS:
-            for _ in range(50):
-                items = english.generate_items(rng, level, 6)
-                self.assertEqual(len(items), 6)
-                self.assertEqual(items[-2][0]["type"], "read")
-                self.assertEqual(items[-1][0]["type"], "write")
-                for prompt, answer in items[:-2]:
-                    self.assertIn(answer["value"], prompt["options"])
+        expected = {
+            1: "match_case",
+            2: "missing_letter",
+            3: "listen_letter",
+            4: "picture_word",
+            5: "missing_word_letter",
+            6: "read",
+            7: "write",
+        }
+        for level, item_type in expected.items():
+            items = english.generate_items(rng, level, 5)
+            if level == 7:
+                self.assertEqual(len(items), 1)
+                self.assertEqual(items[0][0]["type"], "write")
+            else:
+                self.assertEqual(len(items), 5)
+                for prompt, answer in items:
+                    self.assertEqual(prompt["type"], item_type)
+                    if item_type != "read":
+                        self.assertIn(answer["value"], prompt["options"])
 
     def test_words_have_emoji(self):
         for word, emoji in english.WORDS:

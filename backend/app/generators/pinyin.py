@@ -36,9 +36,12 @@ TONES = [
 ]
 
 LEVELS = {
-    1: "字母认读",
-    2: "声调",
-    3: "拼读",
+    1: "声母认读",
+    2: "韵母认读",
+    3: "声调",
+    4: "拼读",
+    5: "跟读",
+    6: "书写",
 }
 DEFAULT_LEVEL = 1
 MAX_LEVEL = max(LEVELS)
@@ -117,20 +120,31 @@ def _read_item(rng):
     )
 
 
-def _write_item(rng):
+def _write_item(rng, count=3):
     letters = [item[0] for item in INITIALS] + [item[0] for item in FINALS]
     picked = []
-    while len(picked) < 3:
+    while len(picked) < count:
         value = rng.choice(letters)
         if value not in picked:
             picked.append(value)
     return ({"type": "write", "text": picked}, {"value": "ok"})
 
 
+# 每种题型一个生成器，一页只练一种
+GENERATORS = {
+    1: _initial_item,
+    2: _final_item,
+    3: _tone_item,
+    4: _blend_item,
+    5: _read_item,
+}
+
+
 def generate_items(rng, level=DEFAULT_LEVEL, count=6):
-    """生成一页拼音练习：若干选择题 + 跟读 + 书写。"""
-    count = max(3, int(count))
-    items = [_auto_item(rng, level, index) for index in range(count - 2)]
-    items.append(_read_item(rng))
-    items.append(_write_item(rng))
-    return items
+    """生成一页拼音练习：只包含一种题型。"""
+    count = max(1, int(count))
+    if level == 6:
+        # 书写页：一张卡片写几个字母
+        return [_write_item(rng, min(4, count))]
+    make = GENERATORS.get(level, _initial_item)
+    return [make(rng) for _ in range(count)]

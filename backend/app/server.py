@@ -9,7 +9,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import db, service
-from .generators import math_gen, sudoku
+from .generators import english, math_gen, pinyin, sudoku
 
 MAX_BODY = 1_000_000
 
@@ -275,10 +275,10 @@ def _valid_plan(value):
                 if level not in ("literacy", "poem"):
                     return None
             elif kind == "pinyin":
-                if _level(level, 3) is None:
+                if _level(level, pinyin.MAX_LEVEL) is None:
                     return None
             elif kind == "english":
-                if _level(level, 3) is None:
+                if _level(level, english.MAX_LEVEL) is None:
                     return None
             else:
                 return None
@@ -289,6 +289,8 @@ def _valid_plan(value):
             if kind == "math" and count not in (3, 6, 9, 12, 15):
                 return None
             if kind == "sudoku" and count > 2:
+                return None
+            if kind in ("pinyin", "english") and count > 10:
                 return None
         plan.append({"kind": kind, "level": level, "count": count})
     return plan

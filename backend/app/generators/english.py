@@ -14,9 +14,13 @@ WORDS = [
 ]
 
 LEVELS = {
-    1: "字母",
-    2: "单词",
-    3: "综合",
+    1: "大小写配对",
+    2: "字母顺序",
+    3: "听音选字母",
+    4: "看图选词",
+    5: "单词缺字母",
+    6: "跟读",
+    7: "书写",
 }
 DEFAULT_LEVEL = 1
 MAX_LEVEL = max(LEVELS)
@@ -86,14 +90,6 @@ def _missing_word_letter(rng):
     )
 
 
-def _auto_item(rng, level, index):
-    if level <= 1:
-        return [_match_case, _missing_letter, _listen_letter][index % 3](rng)
-    if level == 2:
-        return _picture_word(rng)
-    return _picture_word(rng) if index % 2 == 0 else _missing_word_letter(rng)
-
-
 def _read_item(rng):
     if rng.random() < 0.5:
         letter = rng.choice(ALPHABET)
@@ -102,20 +98,32 @@ def _read_item(rng):
     return ({"type": "read", "text": word, "speech": word}, {"value": "ok"})
 
 
-def _write_item(rng):
+def _write_item(rng, count=4):
     pool = ALPHABET + [item.lower() for item in ALPHABET]
     picked = []
-    while len(picked) < 4:
+    while len(picked) < count:
         value = rng.choice(pool)
         if value not in picked:
             picked.append(value)
     return ({"type": "write", "text": picked}, {"value": "ok"})
 
 
+# 每种题型一个生成器，一页只练一种
+GENERATORS = {
+    1: _match_case,
+    2: _missing_letter,
+    3: _listen_letter,
+    4: _picture_word,
+    5: _missing_word_letter,
+    6: _read_item,
+}
+
+
 def generate_items(rng, level=DEFAULT_LEVEL, count=6):
-    """生成一页英语练习：若干选择题 + 跟读 + 书写。"""
-    count = max(3, int(count))
-    items = [_auto_item(rng, level, index) for index in range(count - 2)]
-    items.append(_read_item(rng))
-    items.append(_write_item(rng))
-    return items
+    """生成一页英语练习：只包含一种题型。"""
+    count = max(1, int(count))
+    if level == 7:
+        # 书写页：一张卡片写几个字母
+        return [_write_item(rng, min(4, count))]
+    make = GENERATORS.get(level, _match_case)
+    return [make(rng) for _ in range(count)]

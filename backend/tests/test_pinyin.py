@@ -5,17 +5,29 @@ from app.generators import pinyin
 
 
 class PinyinTest(unittest.TestCase):
-    def test_generate_items_structure(self):
+    def test_each_level_is_single_type(self):
         rng = random.Random(3)
-        for level in pinyin.LEVELS:
-            for _ in range(50):
-                items = pinyin.generate_items(rng, level, 6)
-                self.assertEqual(len(items), 6)
-                self.assertEqual(items[-2][0]["type"], "read")
-                self.assertEqual(items[-1][0]["type"], "write")
-                for prompt, answer in items[:-2]:
-                    self.assertIn(answer["value"], prompt["options"])
-                    self.assertEqual(len(prompt["options"]), len(set(prompt["options"])))
+        expected = {
+            1: "initial_sound",
+            2: "final_name",
+            3: "tone",
+            4: "blend",
+            5: "read",
+            6: "write",
+        }
+        for level, item_type in expected.items():
+            items = pinyin.generate_items(rng, level, 5)
+            if level == 6:
+                self.assertEqual(len(items), 1)
+                self.assertEqual(items[0][0]["type"], "write")
+                self.assertLessEqual(len(items[0][0]["text"]), 4)
+            else:
+                self.assertEqual(len(items), 5)
+                for prompt, answer in items:
+                    self.assertEqual(prompt["type"], item_type)
+                    if item_type != "read":
+                        self.assertIn(answer["value"], prompt["options"])
+                        self.assertEqual(len(prompt["options"]), len(set(prompt["options"])))
 
     def test_tone_answer_is_valid(self):
         rng = random.Random(5)
