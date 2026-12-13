@@ -1268,7 +1268,13 @@
     levelSelect.innerHTML = '';
     countSelect.innerHTML = '';
     fillSelect(levelSelect, LEVEL_OPTIONS[kind] || LEVEL_OPTIONS.auto);
-    fillSelect(countSelect, COUNT_OPTIONS[kind] || COUNT_OPTIONS.auto);
+    fillSelect(countSelect, countOptionsFor(kind, levelSelect.value));
+  }
+
+  function renderPracticeCounts() {
+    var countSelect = $('practice-count');
+    countSelect.innerHTML = '';
+    fillSelect(countSelect, countOptionsFor($('practice-kind').value, $('practice-level').value));
   }
 
   function fillSelect(select, options) {
@@ -1579,6 +1585,13 @@
     english: [['', '默认 10 题'], ['6', '6 题'], ['8', '8 题'], ['10', '10 题'], ['12', '12 题'], ['15', '15 题']]
   };
 
+  function countOptionsFor(kind, level) {
+    if (kind === 'chinese' && level === 'poem') {
+      return [['', '固定 1 首']];
+    }
+    return COUNT_OPTIONS[kind] || COUNT_OPTIONS.auto;
+  }
+
   function renderPlans() {
     renderPlan('weekday', $('weekday-plan'));
     renderPlan('weekend', $('weekend-plan'));
@@ -1601,11 +1614,12 @@
       var level = selectBox('plan-level', LEVEL_OPTIONS[spec.kind] || LEVEL_OPTIONS.auto, spec.level);
       level.addEventListener('change', function () {
         spec.level = level.value;
+        renderPlans();
       });
       row.appendChild(level);
 
       var countValue = spec.count === null || spec.count === undefined ? '' : String(spec.count);
-      var count = selectBox('plan-count', COUNT_OPTIONS[spec.kind] || COUNT_OPTIONS.auto, countValue);
+      var count = selectBox('plan-count', countOptionsFor(spec.kind, spec.level), countValue);
       count.addEventListener('change', function () {
         spec.count = count.value === '' ? null : parseInt(count.value, 10);
       });
@@ -1762,6 +1776,7 @@
       });
     });
     $('practice-kind').addEventListener('change', renderPracticeOptions);
+    $('practice-level').addEventListener('change', renderPracticeCounts);
     $('practice-start').addEventListener('click', startPractice);
     $('practice-cancel').addEventListener('click', closePracticeModal);
     $('practice-modal').addEventListener('click', function (event) {
