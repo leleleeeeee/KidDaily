@@ -12,7 +12,7 @@ import os
 import random
 import sqlite3
 
-from .generators import literacy, math_gen, poem, sudoku
+from .generators import english, literacy, math_gen, pinyin, poem, sudoku
 
 BACKUP_KEEP = 30
 
@@ -23,7 +23,7 @@ CHINESE_ACTIVITIES = ("literacy", "poem")
 # 这两种页面无法自动判分，由孩子写完确认
 SELF_CHECK_KINDS = ("literacy", "poem")
 
-DEFAULT_ITEM_COUNTS = {"math": 6, "sudoku": 1, "literacy": 8, "poem": 1}
+DEFAULT_ITEM_COUNTS = {"math": 6, "sudoku": 1, "literacy": 8, "poem": 1, "pinyin": 6, "english": 6}
 MATH_COUNTS = (3, 6, 9, 12, 15)
 MAX_PAGES = 10
 
@@ -125,10 +125,18 @@ def _resolve_spec(rng, spec):
     if not isinstance(spec, dict):
         spec = {}
     kind = spec.get("kind")
-    if kind not in ("math", "sudoku", "chinese"):
-        kind = rng.choice(("math", "sudoku", "chinese"))
+    if kind not in ("math", "sudoku", "chinese", "pinyin", "english"):
+        kind = rng.choice(("math", "sudoku", "chinese", "pinyin", "english"))
     level = spec.get("level") or "auto"
     count = spec.get("count")
+
+    if kind == "pinyin":
+        page_level = _random_level(rng, pinyin.MAX_LEVEL) if level == "auto" else _safe_level(level, pinyin.MAX_LEVEL)
+        return "pinyin", page_level, count or DEFAULT_ITEM_COUNTS["pinyin"]
+
+    if kind == "english":
+        page_level = _random_level(rng, english.MAX_LEVEL) if level == "auto" else _safe_level(level, english.MAX_LEVEL)
+        return "english", page_level, count or DEFAULT_ITEM_COUNTS["english"]
 
     if kind == "chinese":
         activity = level if level in CHINESE_ACTIVITIES else rng.choice(CHINESE_ACTIVITIES)
@@ -164,6 +172,18 @@ def _math_count(count):
     return min(MATH_COUNTS, key=lambda value: abs(value - count))
 
 
+def _random_level(rng, maximum):
+    return rng.randint(1, maximum)
+
+
+def _safe_level(value, maximum):
+    try:
+        level = int(value)
+    except (TypeError, ValueError):
+        return 1
+    return max(1, min(maximum, level))
+
+
 def _create_page(conn, day, kind, seq, rng, level, count, created):
     cursor = conn.execute(
         "INSERT INTO pages(day, kind, seq, bonus, created_at) VALUES (?, ?, ?, 0, ?)",
@@ -190,6 +210,12 @@ def _create_page(conn, day, kind, seq, rng, level, count, created):
     elif kind == "poem":
         for index, (prompt, answer) in enumerate(poem.generate_items(rng, 1), 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
+    elif kind == "pinyin":
+        for index, (prompt, answer) in enumerate(pinyin.generate_items(rng, level, count), 1):
+            _insert_question(conn, page_id, day, kind, index, level, prompt, answer, created)
+    elif kind == "english":
+        for index, (prompt, answer) in enumerate(english.generate_items(rng, level, count), 1):
+            _insert_question(conn, page_id, day, kind, index, level, prompt, answer, created)
     else:
         for index, (prompt, answer) in enumerate(literacy.generate_items(rng, count), 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
@@ -416,6 +442,8 @@ def _evaluate(question, raw):
             return False
         return cells == expected
     if question["kind"] == "literacy":
+        return isinstance(raw, str) and raw == answer["value"]
+    if question["kind"] in ("pinyin", "english"):
         return isinstance(raw, str) and raw == answer["value"]
     return False
 

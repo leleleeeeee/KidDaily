@@ -152,6 +152,12 @@ class ServerTest(unittest.TestCase):
         )
         self.assertEqual(status, 400)
 
+        status, _ = self._request(
+            "POST", "/api/parent/settings",
+            {"pin": "2468", "weekend_plan": [{"kind": "pinyin", "level": "4", "count": 6}]},
+        )
+        self.assertEqual(status, 400)
+
     def test_static_files(self):
         for path, needle in (("/", "KidDaily"), ("/app.js", "KidDaily"), ("/style.css", "keypad")):
             with urllib.request.urlopen(self.base + path) as resp:

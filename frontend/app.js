@@ -226,6 +226,13 @@
     if (page.kind === 'poem') {
       return '语文 · 古诗抄写';
     }
+    if (page.kind === 'pinyin' || page.kind === 'english') {
+      var label = page.kind === 'pinyin' ? '拼音' : '英语';
+      var sameKind = state.today.pages.filter(function (p) {
+        return p.kind === page.kind;
+      });
+      return label + ' · 第 ' + (sameKind.indexOf(page) + 1) + '/' + sameKind.length + ' 页';
+    }
     if (page.kind === 'literacy') {
       return '认字识字';
     }
@@ -273,6 +280,10 @@
       renderSudokuPage(page, editable);
     } else if (page.kind === 'poem') {
       renderPoemPage(page);
+    } else if (page.kind === 'pinyin') {
+      renderLanguagePage(page, editable, 'pinyin');
+    } else if (page.kind === 'english') {
+      renderLanguagePage(page, editable, 'english');
     } else {
       renderLiteracyPage(page);
     }
@@ -788,6 +799,141 @@
     $('char-modal-box').innerHTML = '';
   }
 
+  // ------------------------------------------------------------ 拼音 / 英语
+
+  function renderLanguagePage(page, editable, subject) {
+    var list = el('div', 'language-list');
+    var canSpeak = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+    var voice = canSpeak
+      ? findVoice(subject === 'english' ? ['en-us', 'en-gb', 'en'] : ['zh-cn', 'zh-hans', 'cmn'])
+      : null;
+    page.items.forEach(function (q) {
+      var locked = !!state.locked[q.id];
+      var card = el('div', 'language-card');
+      if (locked) {
+        card.classList.add('solved');
+      }
+      var prompt = q.prompt;
+      if (prompt.type === 'read' || prompt.type === 'write') {
+        renderPracticeItem(card, prompt, q, locked, editable, canSpeak, voice);
+      } else {
+        card.appendChild(languagePrompt(prompt, canSpeak, voice));
+        var choices = el('div', 'choice-list');
+        prompt.options.forEach(function (option) {
+          var btn = el('button', 'choice', option);
+          btn.type = 'button';
+          if (state.answers[q.id] === option) {
+            btn.classList.add('selected');
+          }
+          if (locked) {
+            btn.disabled = true;
+            if (state.answers[q.id] === option) {
+              btn.classList.add('correct');
+            }
+          }
+          btn.addEventListener('click', function () {
+            if (locked || !editable) {
+              return;
+            }
+            state.answers[q.id] = option;
+            refresh();
+          });
+          choices.appendChild(btn);
+        });
+        card.appendChild(choices);
+      }
+      list.appendChild(card);
+    });
+    $('page-container').appendChild(list);
+  }
+
+  function languagePrompt(prompt, canSpeak, voice) {
+    var box = el('div', 'language-prompt');
+    if (prompt.type === 'initial_sound') {
+      if (canSpeak) {
+        box.appendChild(soundButton(prompt.speech, voice));
+      }
+      box.appendChild(el('div', 'language-note', '听一听，选出正确的字母'));
+    } else if (prompt.type === 'final_name') {
+      box.appendChild(el('div', 'language-big', prompt.final));
+      box.appendChild(el('div', 'language-note', '这个韵母怎么读？'));
+    } else if (prompt.type === 'tone') {
+      box.appendChild(el('div', 'language-big', prompt.syllable));
+      box.appendChild(el('div', 'language-note', '这是第几声？'));
+    } else if (prompt.type === 'blend') {
+      box.appendChild(el('div', 'language-big', prompt.initial + ' + ' + prompt.final + ' = ?'));
+      box.appendChild(el('div', 'language-note', '拼一拼，选出正确的音节'));
+    } else if (prompt.type === 'match_case') {
+      box.appendChild(el('div', 'language-big', prompt.letter));
+      box.appendChild(el('div', 'language-note', '选出对应的小写字母'));
+    } else if (prompt.type === 'missing_letter') {
+      box.appendChild(el('div', 'language-big', prompt.sequence.join(' ')));
+      box.appendChild(el('div', 'language-note', '缺的是哪个字母？'));
+    } else if (prompt.type === 'listen_letter') {
+      if (canSpeak) {
+        box.appendChild(soundButton(prompt.speech, voice));
+      }
+      box.appendChild(el('div', 'language-note', '听一听，选出正确的字母'));
+    } else if (prompt.type === 'picture_word') {
+      box.appendChild(el('div', 'language-emoji', prompt.emoji));
+      box.appendChild(el('div', 'language-note', '选出对应的英语单词'));
+    } else if (prompt.type === 'missing_word_letter') {
+      box.appendChild(el('div', 'language-emoji', prompt.emoji));
+      box.appendChild(el('div', 'language-big', prompt.word));
+      box.appendChild(el('div', 'language-note', '缺的是哪个字母？'));
+    }
+    return box;
+  }
+
+  function renderPracticeItem(card, prompt, q, locked, editable, canSpeak, voice) {
+    if (prompt.type === 'read') {
+      var head = el('div', 'language-head');
+      head.appendChild(el('div', 'language-big', prompt.text));
+      if (canSpeak) {
+        head.appendChild(soundButton(prompt.speech, voice));
+      }
+      card.appendChild(head);
+      card.appendChild(el('div', 'language-note', '大声读一遍'));
+    } else {
+      card.appendChild(el('div', 'language-note', '在四线三格里照着写一写'));
+      var grid = el('div', 'write-grid');
+      prompt.text.forEach(function (letter) {
+        var cell = el('div', 'write-cell');
+        cell.appendChild(el('span', 'write-ghost', letter));
+        grid.appendChild(cell);
+      });
+      card.appendChild(grid);
+    }
+    var done = el('button', 'choice wide', prompt.type === 'read' ? '我读好了' : '我写完了');
+    done.type = 'button';
+    if (state.answers[q.id] === 'ok') {
+      done.classList.add('selected');
+    }
+    if (locked || !editable) {
+      done.disabled = true;
+      if (locked) {
+        done.classList.add('correct');
+      }
+    }
+    done.addEventListener('click', function () {
+      if (locked || !editable) {
+        return;
+      }
+      state.answers[q.id] = 'ok';
+      refresh();
+    });
+    card.appendChild(done);
+  }
+
+  function soundButton(text, voice) {
+    var btn = el('button', 'speaker', '🔊');
+    btn.type = 'button';
+    btn.addEventListener('click', function () {
+      speak(text, voice);
+    });
+    return btn;
+  }
+
   // ------------------------------------------------------------ 作答状态
 
   function isAnswered(q) {
@@ -798,6 +944,9 @@
       return true;
     }
     if (q.kind === 'math') {
+      return !!state.answers[q.id];
+    }
+    if (q.kind === 'pinyin' || q.kind === 'english') {
       return !!state.answers[q.id];
     }
     var values = state.answers[q.id] || [];
@@ -1363,7 +1512,9 @@
     ['auto', '随机'],
     ['math', '数学'],
     ['sudoku', '数独'],
-    ['chinese', '语文']
+    ['chinese', '语文'],
+    ['pinyin', '拼音'],
+    ['english', '英语']
   ];
 
   var LEVEL_OPTIONS = {
@@ -1391,6 +1542,18 @@
       ['auto', '随机'],
       ['literacy', '识字'],
       ['poem', '古诗抄写']
+    ],
+    pinyin: [
+      ['auto', '随机难度'],
+      ['1', '字母认读'],
+      ['2', '声调'],
+      ['3', '拼读']
+    ],
+    english: [
+      ['auto', '随机难度'],
+      ['1', '字母'],
+      ['2', '单词'],
+      ['3', '综合']
     ]
   };
 
@@ -1398,7 +1561,9 @@
     auto: [['', '默认数量']],
     math: [['', '默认 6 题'], ['3', '3 题'], ['6', '6 题'], ['9', '9 题'], ['12', '12 题'], ['15', '15 题']],
     sudoku: [['', '默认 1 盘'], ['1', '1 盘'], ['2', '2 盘']],
-    chinese: [['', '默认'], ['4', '4 个字'], ['6', '6 个字'], ['8', '8 个字'], ['10', '10 个字'], ['12', '12 个字']]
+    chinese: [['', '默认'], ['4', '4 个字'], ['6', '6 个字'], ['8', '8 个字'], ['10', '10 个字'], ['12', '12 个字']],
+    pinyin: [['', '默认 6 题'], ['4', '4 题'], ['6', '6 题'], ['8', '8 题'], ['10', '10 题']],
+    english: [['', '默认 6 题'], ['4', '4 题'], ['6', '6 题'], ['8', '8 题'], ['10', '10 题']]
   };
 
   function renderPlans() {

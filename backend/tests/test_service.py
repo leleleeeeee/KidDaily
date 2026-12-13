@@ -197,6 +197,18 @@ class ServiceTest(unittest.TestCase):
         self.assertIsNone(result["checkin"])
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM checkins").fetchone()[0], 0)
 
+    def test_language_pages(self):
+        service.update_parent_settings(self.conn, weekday_plan=[
+            {"kind": "pinyin", "level": "1", "count": 4},
+            {"kind": "english", "level": "2", "count": 4},
+        ])
+        service.ensure_day(self.conn, WEEKDAY)
+        pages = self._pages(WEEKDAY)
+        self.assertEqual([p["kind"] for p in pages], ["pinyin", "english"])
+        counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
+        self.assertEqual(counts["pinyin"], 4)
+        self.assertEqual(counts["english"], 4)
+
     def test_plan_round_trip(self):
         plan = [{"kind": "sudoku", "level": "7", "count": 1}]
         service.update_parent_settings(self.conn, weekend_plan=plan)

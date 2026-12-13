@@ -107,7 +107,7 @@ def create_server(config):
                 if method == "POST" and path == "/api/practice":
                     data = self.read_json() or {}
                     kind = data.get("kind")
-                    if kind not in ("math", "sudoku", "chinese"):
+                    if kind not in ("math", "sudoku", "chinese", "pinyin", "english"):
                         return self.send_json({"error": "题型不对"}, 400)
                     level = data.get("level", "auto")
                     if not isinstance(level, str):
@@ -259,7 +259,7 @@ def _valid_plan(value):
         if not isinstance(item, dict):
             return None
         kind = item.get("kind", "auto")
-        if kind not in ("auto", "math", "sudoku", "chinese"):
+        if kind not in ("auto", "math", "sudoku", "chinese", "pinyin", "english"):
             return None
         level = item.get("level", "auto")
         if not isinstance(level, str):
@@ -273,6 +273,12 @@ def _valid_plan(value):
                     return None
             elif kind == "chinese":
                 if level not in ("literacy", "poem"):
+                    return None
+            elif kind == "pinyin":
+                if _level(level, 3) is None:
+                    return None
+            elif kind == "english":
+                if _level(level, 3) is None:
                     return None
             else:
                 return None
