@@ -236,11 +236,13 @@
     var container = $('page-container');
     container.innerHTML = '';
     if (state.practicePage) {
+      var head = el('div', 'practice-head');
+      head.appendChild(el('h2', 'section-title', '自由练习 · ' + kindLabel(state.practicePage)));
       var backLink = el('button', 'back-link', '← 返回今日');
       backLink.type = 'button';
       backLink.addEventListener('click', exitPractice);
-      container.appendChild(backLink);
-      container.appendChild(el('h2', 'section-title', '自由练习 · ' + kindLabel(state.practicePage)));
+      head.appendChild(backLink);
+      container.appendChild(head);
       renderKind(state.practicePage, !state.practicePassed);
       return;
     }

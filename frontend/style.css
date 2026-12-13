@@ -350,15 +350,27 @@ body.today-view main {
 
 .back-link {
   display: inline-block;
-  font-size: 16px;
-  color: #6b7280;
-  background: transparent;
-  padding: 6px 2px;
-  margin: 0 0 4px;
+  font-size: 15px;
+  color: #3b6ae0;
+  background: #eef3ff;
+  padding: 8px 14px;
+  border-radius: 18px;
+  margin: 0 0 0 8px;
+  white-space: nowrap;
 }
 
 .back-link:active {
-  color: #4a7cf6;
+  background: #dbe7ff;
+}
+
+.practice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.practice-head .section-title {
+  margin: 8px 0 4px;
 }
 
 /* ---------------------------------------------------------- 数字键盘 */
