@@ -1561,13 +1561,9 @@
     ],
     sudoku: [
       ['auto', '随机难度'],
-      ['1', '4×4 简单'],
-      ['2', '4×4 中等'],
-      ['3', '4×4 挑战'],
-      ['4', '6×6 简单'],
-      ['5', '6×6 中等'],
-      ['6', '9×9 简单'],
-      ['7', '9×9 中等']
+      ['1', '4×4'],
+      ['2', '6×6'],
+      ['3', '9×9']
     ],
     chinese: [
       ['auto', '随机'],
@@ -1611,40 +1607,6 @@
       return [['', '固定 1 首']];
     }
     return COUNT_OPTIONS[kind] || COUNT_OPTIONS.auto;
-  }
-
-  function parseContent(value) {
-    if (value === 'auto') {
-      return { kind: 'auto', level: 'auto' };
-    }
-    var parts = value.split(':');
-    return { kind: parts[0], level: parts[1] };
-  }
-
-  function contentValue(spec) {
-    return spec.kind === 'auto' ? 'auto' : spec.kind + ':' + spec.level;
-  }
-
-  function contentSelect(className, spec) {
-    var select = el('select', 'plan-select ' + className);
-    var auto = el('option', null, '随机');
-    auto.value = 'auto';
-    select.appendChild(auto);
-    KIND_OPTIONS.forEach(function (pair) {
-      if (pair[0] === 'auto') {
-        return;
-      }
-      var group = document.createElement('optgroup');
-      group.label = pair[1];
-      (LEVEL_OPTIONS[pair[0]] || []).forEach(function (level) {
-        var option = el('option', null, level[1]);
-        option.value = pair[0] + ':' + level[0];
-        group.appendChild(option);
-      });
-      select.appendChild(group);
-    });
-    select.value = contentValue(spec);
-    return select;
   }
 
   function renderPlans() {
@@ -1699,23 +1661,38 @@
     container.innerHTML = '';
     list.forEach(function (spec, index) {
       var row = el('div', 'plan-row');
-      row.appendChild(el('span', 'plan-index', String(index + 1)));
 
-      var content = contentSelect('plan-content', spec);
-      content.addEventListener('change', function () {
-        var parsed = parseContent(content.value);
-        spec.kind = parsed.kind;
-        spec.level = parsed.level;
+      var head = el('div', 'plan-line');
+      head.appendChild(el('span', 'plan-index', String(index + 1)));
+      var chips = el('div', 'plan-kinds');
+      KIND_OPTIONS.forEach(function (pair) {
+        var chip = el('button', 'kind-chip' + (spec.kind === pair[0] ? ' active' : ''), pair[1]);
+        chip.type = 'button';
+        chip.addEventListener('click', function () {
+          spec.kind = pair[0];
+          spec.level = 'auto';
+          spec.count = null;
+          renderPlans();
+        });
+        chips.appendChild(chip);
+      });
+      head.appendChild(chips);
+      row.appendChild(head);
+
+      var controls = el('div', 'plan-line plan-controls');
+      var level = selectBox('plan-level', LEVEL_OPTIONS[spec.kind] || LEVEL_OPTIONS.auto, spec.level);
+      level.addEventListener('change', function () {
+        spec.level = level.value;
         renderPlans();
       });
-      row.appendChild(content);
+      controls.appendChild(level);
 
       var countValue = spec.count === null || spec.count === undefined ? '' : String(spec.count);
       var count = selectBox('plan-count', countOptionsFor(spec.kind, spec.level), countValue);
       count.addEventListener('change', function () {
         spec.count = count.value === '' ? null : parseInt(count.value, 10);
       });
-      row.appendChild(count);
+      controls.appendChild(count);
 
       var remove = el('button', 'plan-remove', '✕');
       remove.type = 'button';
@@ -1727,7 +1704,8 @@
         }
         renderPlans();
       });
-      row.appendChild(remove);
+      controls.appendChild(remove);
+      row.appendChild(controls);
       container.appendChild(row);
     });
   }

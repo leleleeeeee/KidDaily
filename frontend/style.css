@@ -610,9 +610,41 @@ body.other-view .keypad {
 }
 
 .plan-row {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 6px 8px;
+  margin: 8px 0;
+  box-shadow: 0 1px 3px rgba(47, 53, 66, 0.06);
+}
+
+.plan-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  margin: 6px 0;
+}
+
+.plan-kinds {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.kind-chip {
+  padding: 5px 10px;
+  margin: 3px;
+  border-radius: 12px;
+  background: #f1f3f7;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.kind-chip.active {
+  background: #4a7cf6;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.plan-controls {
+  margin-top: 4px;
 }
 
 .plan-index {

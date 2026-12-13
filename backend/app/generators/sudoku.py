@@ -3,22 +3,18 @@
 # 阶数 -> (宫行数, 宫列数)
 BOXES = {4: (2, 2), 6: (2, 3), 9: (3, 3)}
 
-# 难度 -> (阶数, 目标提示数)
+# 难度 -> (阶数, 提示数范围)；提示数越少越难，生成时在范围内随机
 LEVELS = {
-    1: (4, 9),   # 4×4 简单
-    2: (4, 7),   # 4×4 中等
-    3: (4, 5),   # 4×4 挑战
-    4: (6, 20),  # 6×6 简单
-    5: (6, 14),  # 6×6 中等
-    6: (9, 40),  # 9×9 简单
-    7: (9, 30),  # 9×9 中等
+    1: (4, (5, 9)),
+    2: (6, (14, 20)),
+    3: (9, (30, 40)),
 }
 DEFAULT_LEVEL = 1
 MAX_LEVEL = max(LEVELS)
 
 
 def level_info(level):
-    """返回 (阶数, 目标提示数)。"""
+    """返回 (阶数, (最少提示数, 最多提示数))。"""
     return LEVELS.get(level, LEVELS[DEFAULT_LEVEL])
 
 
@@ -154,7 +150,8 @@ def generate_solution(rng, size=4):
 
 def generate_puzzle(rng, level=DEFAULT_LEVEL):
     """生成 (puzzle, solution)，puzzle 保证唯一解。"""
-    size, target_givens = level_info(level)
+    size, (low, high) = level_info(level)
+    target_givens = rng.randint(low, high)
     solution = generate_solution(rng, size)
     puzzle = list(solution)
     positions = list(range(size * size))

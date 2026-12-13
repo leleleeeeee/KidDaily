@@ -24,8 +24,8 @@ class SudokuTest(unittest.TestCase):
 
     def test_level_sizes(self):
         self.assertEqual(sudoku.level_info(1)[0], 4)
-        self.assertEqual(sudoku.level_info(4)[0], 6)
-        self.assertEqual(sudoku.level_info(6)[0], 9)
+        self.assertEqual(sudoku.level_info(2)[0], 6)
+        self.assertEqual(sudoku.level_info(3)[0], 9)
 
     def test_empty_grid_has_many_solutions(self):
         empty = [0] * 16
