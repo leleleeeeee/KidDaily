@@ -16,7 +16,8 @@
     pagePassed: false,
     practicePage: null,
     practicePassed: false,
-    selectedWeekday: 0,
+    curricula: [],
+    weekdayCurriculum: null,
     modalChar: null,
     parentPin: null,
     calendarMonth: null,
@@ -1483,7 +1484,7 @@
     $('parent-save').addEventListener('click', function () {
       api('POST', '/parent/settings', {
         pin: state.parentPin,
-        weekday_plans: plans.weekday,
+        weekday_curriculum: state.weekdayCurriculum,
         weekend_plan: plans.weekend
       }).then(function () {
         $('parent-msg2').textContent = '已保存。对新生成的题目生效（今天的题目不变）。';
@@ -1492,15 +1493,11 @@
       });
     });
 
-    $('weekday-add').addEventListener('click', function () {
-      addPlanPage('weekday');
+    $('weekday-curriculum').addEventListener('change', function () {
+      state.weekdayCurriculum = $('weekday-curriculum').value;
+      renderCurriculumInfo();
     });
-    $('weekday-theme').addEventListener('input', function () {
-      var entry = plans.weekday[state.selectedWeekday];
-      if (entry) {
-        entry.theme = $('weekday-theme').value;
-      }
-    });
+
     $('weekend-add').addEventListener('click', function () {
       addPlanPage('weekend');
     });
@@ -1524,9 +1521,8 @@
 
   function loadParentSettings() {
     api('GET', '/parent/settings', null, { 'X-Parent-Pin': state.parentPin }).then(function (data) {
-      plans.weekday = data.weekday_plans.map(function (entry) {
-        return { theme: entry.theme || '', pages: entry.pages.slice() };
-      });
+      state.curricula = data.curricula;
+      state.weekdayCurriculum = data.weekday_curriculum;
       plans.weekend = data.weekend_plan.slice();
       renderPlans();
     });
@@ -1534,7 +1530,7 @@
 
   // 页面编排编辑器
 
-  var plans = { weekday: [], weekend: [] };
+  var plans = { weekend: [] };
 
   var KIND_OPTIONS = [
     ['auto', '随机'],
@@ -1611,64 +1607,51 @@
   }
 
   function renderPlans() {
-    renderWeekdayTabs();
-    renderThemePresets();
-    var entry = plans.weekday[state.selectedWeekday];
-    $('weekday-theme').value = entry ? entry.theme : '';
-    renderPlan(entry ? entry.pages : [], $('weekday-plan'));
+    renderCurriculum();
     renderPlan(plans.weekend, $('weekend-plan'));
   }
 
-  var THEME_PRESETS = [
-    ['拼音学习', [{ kind: 'pinyin', level: '5', count: null }]],
-    ['英语字母', [{ kind: 'english', level: '8', count: null }]],
-    ['音标学习', [{ kind: 'english', level: '9', count: null }]],
-    ['识字学习', [{ kind: 'chinese', level: 'literacy', count: null }]],
-    ['古诗诵读', [{ kind: 'chinese', level: 'poem', count: null }]]
-  ];
-
-  function renderThemePresets() {
-    var box = $('theme-presets');
-    box.innerHTML = '';
-    THEME_PRESETS.forEach(function (preset) {
-      var btn = el('button', 'theme-preset', preset[0]);
-      btn.type = 'button';
-      btn.addEventListener('click', function () {
-        applyThemePreset(preset[0], preset[1]);
-      });
-      box.appendChild(btn);
+  function renderCurriculum() {
+    var select = $('weekday-curriculum');
+    select.innerHTML = '';
+    (state.curricula || []).forEach(function (entry) {
+      var option = el('option', null, entry.name + '（共 ' + entry.week_total + ' 个）');
+      option.value = entry.key;
+      if (entry.key === state.weekdayCurriculum) {
+        option.selected = true;
+      }
+      select.appendChild(option);
     });
+    renderCurriculumInfo();
   }
 
-  function applyThemePreset(name, pages) {
-    var entry = plans.weekday[state.selectedWeekday];
+  function renderCurriculumInfo() {
+    var entry = null;
+    (state.curricula || []).forEach(function (item) {
+      if (item.key === state.weekdayCurriculum) {
+        entry = item;
+      }
+    });
     if (!entry) {
+      $('curriculum-info').textContent = '';
       return;
     }
-    var current = entry.pages;
-    var touched = !(current.length === 1 && current[0].kind === 'auto');
-    if (touched && !window.confirm('用「' + name + '」替换这一天的页面？')) {
-      return;
-    }
-    entry.theme = name;
-    entry.pages = pages.map(function (page) {
-      return { kind: page.kind, level: page.level, count: page.count };
-    });
-    renderPlans();
+    var sizes = distribute(entry.week_total, 5);
+    var names = ['周一', '周二', '周三', '周四', '周五'];
+    $('curriculum-info').textContent = '本周 ' + entry.week_total + ' 个 · ' +
+      names.map(function (name, index) {
+        return name + ' ' + sizes[index] + ' 个';
+      }).join(' / ');
   }
 
-  function renderWeekdayTabs() {
-    var tabs = $('weekday-tabs');
-    tabs.innerHTML = '';
-    ['周一', '周二', '周三', '周四', '周五'].forEach(function (name, index) {
-      var tab = el('button', 'day-tab' + (index === state.selectedWeekday ? ' active' : ''), name);
-      tab.type = 'button';
-      tab.addEventListener('click', function () {
-        state.selectedWeekday = index;
-        renderPlans();
-      });
-      tabs.appendChild(tab);
-    });
+  function distribute(total, days) {
+    var base = Math.floor(total / days);
+    var extra = total % days;
+    var sizes = [];
+    for (var i = 0; i < days; i++) {
+      sizes.push(base + (i < extra ? 1 : 0));
+    }
+    return sizes;
   }
 
   function renderPlan(list, container) {
@@ -1728,9 +1711,7 @@
   }
 
   function addPlanPage(key) {
-    var list = key === 'weekday'
-      ? plans.weekday[state.selectedWeekday].pages
-      : plans.weekend;
+    var list = plans.weekend;
     if (list.length >= 10) {
       return;
     }

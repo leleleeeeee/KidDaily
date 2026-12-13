@@ -12,6 +12,7 @@ import os
 import random
 import sqlite3
 
+from . import curriculum
 from .generators import english, literacy, math_gen, pinyin, poem, sudoku
 
 BACKUP_KEEP = 30
@@ -27,14 +28,6 @@ DEFAULT_ITEM_COUNTS = {"math": 12, "sudoku": 1, "literacy": 8, "poem": 1, "pinyi
 MATH_COUNTS = (3, 6, 9, 12, 15)
 MAX_PAGES = 10
 
-DEFAULT_WEEKDAY_PLAN = [{"kind": "auto", "level": "auto", "count": None}]
-DEFAULT_WEEKDAY_PLANS = [
-    {"theme": "拼音学习", "pages": [{"kind": "pinyin", "level": "5", "count": None}]},
-    {"theme": "英语字母", "pages": [{"kind": "english", "level": "8", "count": None}]},
-    {"theme": "音标学习", "pages": [{"kind": "english", "level": "9", "count": None}]},
-    {"theme": "识字学习", "pages": [{"kind": "chinese", "level": "literacy", "count": None}]},
-    {"theme": "古诗诵读", "pages": [{"kind": "chinese", "level": "poem", "count": None}]},
-]
 DEFAULT_WEEKEND_PLAN = [
     {"kind": "math", "level": "2", "count": None},
     {"kind": "math", "level": "2", "count": None},
@@ -84,48 +77,29 @@ def _plan_setting(conn, key, default):
     return [dict(spec) for spec in default]
 
 
-def _weekday_plans(conn):
-    """周中五天的编排（周一~周五），兼容旧版单一 weekday_plan。"""
-    raw = get_setting(conn, "weekday_plans")
-    if raw:
-        try:
-            value = json.loads(raw)
-        except ValueError:
-            value = None
-        if isinstance(value, list) and len(value) == 5:
-            return value
-    legacy = get_setting(conn, "weekday_plan")
-    if legacy:
-        try:
-            pages = json.loads(legacy)
-        except ValueError:
-            pages = None
-        # 旧版的默认值直接升级为主题式默认，用户自定义过的照旧保留
-        if isinstance(pages, list) and pages and pages != DEFAULT_WEEKDAY_PLAN:
-            return [{"theme": "", "pages": pages} for _ in range(5)]
-    return [
-        {"theme": item["theme"], "pages": [dict(page) for page in item["pages"]]}
-        for item in DEFAULT_WEEKDAY_PLANS
-    ]
+def _weekday_curriculum(conn):
+    key = get_setting(conn, "weekday_curriculum", curriculum.DEFAULT_KEY)
+    return key if key in curriculum.CURRICULA else curriculum.DEFAULT_KEY
 
 
-def _day_plan(conn, day):
-    """返回 (页面编排, 主题名称)。"""
-    weekday = dt.date.fromisoformat(day).weekday()
-    if weekday >= 5:
-        return _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN), ""
-    plans = _weekday_plans(conn)
-    entry = plans[weekday] if weekday < len(plans) else plans[0]
-    pages = entry.get("pages") if isinstance(entry, dict) else None
-    if not isinstance(pages, list) or not pages:
-        pages = DEFAULT_WEEKDAY_PLAN
-    theme = entry.get("theme", "") if isinstance(entry, dict) else ""
-    return pages, theme
+def _day_theme(conn, day):
+    if dt.date.fromisoformat(day).weekday() >= 5:
+        return ""
+    return curriculum.CURRICULA[_weekday_curriculum(conn)]["name"]
 
 
 def get_parent_settings(conn):
     return {
-        "weekday_plans": _weekday_plans(conn),
+        "weekday_curriculum": _weekday_curriculum(conn),
+        "curricula": [
+            {
+                "key": key,
+                "name": entry["name"],
+                "total": len(entry["pool"]),
+                "week_total": min(len(entry["pool"]), entry.get("week_size") or len(entry["pool"])),
+            }
+            for key, entry in curriculum.CURRICULA.items()
+        ],
         "weekend_plan": _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN),
         "default_counts": DEFAULT_ITEM_COUNTS,
         "math_max_level": math_gen.MAX_LEVEL,
@@ -133,9 +107,9 @@ def get_parent_settings(conn):
     }
 
 
-def update_parent_settings(conn, weekday_plans=None, weekend_plan=None):
-    if weekday_plans is not None:
-        set_setting(conn, "weekday_plans", json.dumps(weekday_plans, ensure_ascii=False))
+def update_parent_settings(conn, weekday_curriculum=None, weekend_plan=None):
+    if weekday_curriculum is not None:
+        set_setting(conn, "weekday_curriculum", weekday_curriculum)
     if weekend_plan is not None:
         set_setting(conn, "weekend_plan", json.dumps(weekend_plan, ensure_ascii=False))
 
@@ -149,13 +123,20 @@ def ensure_day(conn, day):
         _heal_literacy_pages(conn, day)
         return
     rng = random.Random("kiddaily:%s" % day)
-    plan, _ = _day_plan(conn, day)
+    is_weekend = dt.date.fromisoformat(day).weekday() >= 5
     created = dt.datetime.now().isoformat(timespec="seconds")
 
     try:
-        for seq, spec in enumerate(plan, 1):
-            kind, level, count = _resolve_spec(rng, spec)
-            _create_page(conn, day, kind, seq, rng, level, count, created)
+        if is_weekend:
+            plan = _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN)
+            for seq, spec in enumerate(plan, 1):
+                kind, level, count = _resolve_spec(rng, spec)
+                _create_page(conn, day, kind, seq, rng, level, count, created)
+        else:
+            key = _weekday_curriculum(conn)
+            entry = curriculum.CURRICULA[key]
+            items = curriculum.day_items(key, day)
+            _create_page_with_items(conn, day, entry["kind"], 1, 1, items, created)
         conn.commit()
     except sqlite3.IntegrityError:
         # 并发请求下另一请求已生成，结果相同
@@ -261,6 +242,17 @@ def _create_page(conn, day, kind, seq, rng, level, count, created):
     else:
         for index, (prompt, answer) in enumerate(literacy.generate_items(rng, count), 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
+    return page_id
+
+
+def _create_page_with_items(conn, day, kind, seq, level, items, created):
+    cursor = conn.execute(
+        "INSERT INTO pages(day, kind, seq, bonus, created_at) VALUES (?, ?, ?, 0, ?)",
+        (day, kind, seq, created),
+    )
+    page_id = cursor.lastrowid
+    for index, (prompt, answer) in enumerate(items, 1):
+        _insert_question(conn, page_id, day, kind, index, level, prompt, answer, created)
     return page_id
 
 
@@ -431,7 +423,7 @@ def get_today(conn, day):
         "pages": result_pages,
         "current_page_id": current,
         "checkin": checkin,
-        "theme": _day_plan(conn, day)[1],
+        "theme": _day_theme(conn, day),
         "progress": {"passed_pages": passed_pages, "total_pages": len(result_pages)},
     }
 

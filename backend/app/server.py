@@ -8,7 +8,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import db, service
+from . import curriculum, db, service
 from .generators import english, math_gen, pinyin, sudoku
 
 MAX_BODY = 1_000_000
@@ -158,10 +158,10 @@ def create_server(config):
                         return self.send_json({"error": "密码不对"}, 403)
                     weekday = None
                     weekend = None
-                    if "weekday_plans" in data:
-                        weekday = _valid_weekday_plans(data.get("weekday_plans"))
-                        if weekday is None:
-                            return self.send_json({"error": "周中安排格式不对"}, 400)
+                    if "weekday_curriculum" in data:
+                        weekday = data.get("weekday_curriculum")
+                        if weekday not in curriculum.CURRICULA:
+                            return self.send_json({"error": "周中主题不对"}, 400)
                     if "weekend_plan" in data:
                         weekend = _valid_plan(data.get("weekend_plan"))
                         if weekend is None:
@@ -248,24 +248,6 @@ def _level(value, maximum):
     except (TypeError, ValueError):
         return None
     return level if 1 <= level <= maximum else None
-
-
-def _valid_weekday_plans(value):
-    """校验周中五天的编排（周一~周五）。"""
-    if not isinstance(value, list) or len(value) != 5:
-        return None
-    result = []
-    for entry in value:
-        if not isinstance(entry, dict):
-            return None
-        theme = entry.get("theme", "")
-        if not isinstance(theme, str) or len(theme) > 20:
-            return None
-        pages = _valid_plan(entry.get("pages"))
-        if pages is None:
-            return None
-        result.append({"theme": theme, "pages": pages})
-    return result
 
 
 def _valid_plan(value):

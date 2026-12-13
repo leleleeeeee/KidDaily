@@ -122,17 +122,23 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 403)
         status, data = self._request("GET", "/api/parent/settings", headers={"X-Parent-Pin": "2468"})
         self.assertEqual(status, 200)
-        self.assertEqual(len(data["weekday_plans"]), 5)
+        self.assertIn(data["weekday_curriculum"], [entry["key"] for entry in data["curricula"]])
         self.assertEqual(len(data["weekend_plan"]), 5)
 
         plan = [{"kind": "math", "level": "1", "count": 6}]
         status, data = self._request(
             "POST", "/api/parent/settings",
-            {"pin": "2468", "weekend_plan": plan},
+            {"pin": "2468", "weekend_plan": plan, "weekday_curriculum": "phonetic"},
         )
         self.assertEqual(status, 200)
         self.assertEqual(data["weekend_plan"], plan)
-        self.assertEqual(len(data["weekday_plans"]), 5)
+        self.assertEqual(data["weekday_curriculum"], "phonetic")
+
+        status, _ = self._request(
+            "POST", "/api/parent/settings",
+            {"pin": "2468", "weekday_curriculum": "unknown"},
+        )
+        self.assertEqual(status, 400)
 
         status, _ = self._request(
             "POST", "/api/parent/settings",
@@ -149,12 +155,6 @@ class ServerTest(unittest.TestCase):
         status, _ = self._request(
             "POST", "/api/parent/settings",
             {"pin": "2468", "weekend_plan": [{"kind": "math", "level": "2", "count": 4}]},
-        )
-        self.assertEqual(status, 400)
-
-        status, _ = self._request(
-            "POST", "/api/parent/settings",
-            {"pin": "2468", "weekday_plans": [{"theme": "", "pages": [{"kind": "math", "level": "1", "count": 6}]}]},
         )
         self.assertEqual(status, 400)
 
