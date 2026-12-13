@@ -1278,12 +1278,16 @@
     countSelect.innerHTML = '';
     fillSelect(levelSelect, LEVEL_OPTIONS[kind] || LEVEL_OPTIONS.auto);
     fillSelect(countSelect, countOptionsFor(kind, levelSelect.value));
+    countSelect.value = defaultCountValue(kind, levelSelect.value);
   }
 
   function renderPracticeCounts() {
     var countSelect = $('practice-count');
+    var kind = $('practice-kind').value;
+    var level = $('practice-level').value;
     countSelect.innerHTML = '';
-    fillSelect(countSelect, countOptionsFor($('practice-kind').value, $('practice-level').value));
+    fillSelect(countSelect, countOptionsFor(kind, level));
+    countSelect.value = defaultCountValue(kind, level);
   }
 
   function fillSelect(select, options) {
@@ -1554,10 +1558,8 @@
       ['auto', '随机难度'],
       ['1', '10 以内'],
       ['2', '20 以内'],
-      ['3', '20 以内·进退位'],
-      ['4', '50 以内'],
-      ['5', '100 以内'],
-      ['6', '100 以内·进退位']
+      ['3', '50 以内'],
+      ['4', '100 以内']
     ],
     sudoku: [
       ['auto', '随机难度'],
@@ -1571,7 +1573,7 @@
       ['poem', '古诗抄写']
     ],
     pinyin: [
-      ['auto', '随机难度'],
+      ['auto', '随机题型'],
       ['1', '声母认读'],
       ['2', '韵母认读'],
       ['3', '声调'],
@@ -1580,7 +1582,7 @@
       ['6', '书写']
     ],
     english: [
-      ['auto', '随机难度'],
+      ['auto', '随机题型'],
       ['1', '大小写配对'],
       ['2', '字母顺序'],
       ['3', '听音选字母'],
@@ -1593,20 +1595,45 @@
     ]
   };
 
-  var COUNT_OPTIONS = {
-    auto: [['', '默认数量']],
-    math: [['', '默认 12 题'], ['3', '3 题'], ['6', '6 题'], ['9', '9 题'], ['12', '12 题'], ['15', '15 题']],
-    sudoku: [['', '默认 1 盘'], ['1', '1 盘'], ['2', '2 盘'], ['3', '3 盘']],
-    chinese: [['', '默认'], ['4', '4 个字'], ['6', '6 个字'], ['8', '8 个字'], ['10', '10 个字'], ['12', '12 个字']],
-    pinyin: [['', '默认 10 题'], ['6', '6 题'], ['8', '8 题'], ['10', '10 题'], ['12', '12 题'], ['15', '15 题']],
-    english: [['', '默认 10 题'], ['6', '6 题'], ['8', '8 题'], ['10', '10 题'], ['12', '12 题'], ['15', '15 题']]
+  // 题量分三档：短时间 / 中时间（默认）/ 长时间，约对应 3 / 5 / 8 分钟
+  var COUNT_VALUES = {
+    math: [9, 12, 15],
+    sudoku: [1, 2, 3],
+    chinese: [4, 8, 12],
+    pinyin: [6, 10, 15],
+    english: [6, 10, 15]
+  };
+
+  var COUNT_UNITS = {
+    math: '题',
+    sudoku: '盘',
+    chinese: '个字',
+    pinyin: '题',
+    english: '题'
   };
 
   function countOptionsFor(kind, level) {
     if (kind === 'chinese' && level === 'poem') {
       return [['', '固定 1 首']];
     }
-    return COUNT_OPTIONS[kind] || COUNT_OPTIONS.auto;
+    var values = COUNT_VALUES[kind];
+    if (!values) {
+      return [['', '默认']];
+    }
+    var unit = COUNT_UNITS[kind];
+    return [
+      [String(values[0]), '短时间（' + values[0] + ' ' + unit + '）'],
+      [String(values[1]), '中时间（' + values[1] + ' ' + unit + '）'],
+      [String(values[2]), '长时间（' + values[2] + ' ' + unit + '）']
+    ];
+  }
+
+  function defaultCountValue(kind, level) {
+    if (kind === 'chinese' && level === 'poem') {
+      return '';
+    }
+    var values = COUNT_VALUES[kind];
+    return values ? String(values[1]) : '';
   }
 
   function renderPlans() {
@@ -1687,7 +1714,9 @@
       });
       controls.appendChild(level);
 
-      var countValue = spec.count === null || spec.count === undefined ? '' : String(spec.count);
+      var countValue = spec.count === null || spec.count === undefined
+        ? defaultCountValue(spec.kind, spec.level)
+        : String(spec.count);
       var count = selectBox('plan-count', countOptionsFor(spec.kind, spec.level), countValue);
       count.addEventListener('change', function () {
         spec.count = count.value === '' ? null : parseInt(count.value, 10);

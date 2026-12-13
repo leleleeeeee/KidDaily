@@ -24,7 +24,7 @@ CHINESE_ACTIVITIES = ("literacy", "poem")
 # 这两种页面无法自动判分，由孩子写完确认
 SELF_CHECK_KINDS = ("literacy", "poem")
 
-DEFAULT_ITEM_COUNTS = {"math": 12, "sudoku": 1, "literacy": 8, "poem": 1, "pinyin": 10, "english": 10}
+DEFAULT_ITEM_COUNTS = {"math": 12, "sudoku": 2, "literacy": 8, "poem": 1, "pinyin": 10, "english": 10}
 MATH_COUNTS = (3, 6, 9, 12, 15)
 MAX_PAGES = 10
 
