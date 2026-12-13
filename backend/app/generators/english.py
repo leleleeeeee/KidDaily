@@ -4,14 +4,30 @@ import string
 
 ALPHABET = list(string.ascii_uppercase)
 
-# 单词配老版本系统也支持的常见 emoji
+# 单词配老版本系统也支持的常见 emoji：(单词, emoji, 中文, 音标)
 WORDS = [
-    ("apple", "🍎"), ("banana", "🍌"), ("cat", "🐱"), ("dog", "🐶"), ("fish", "🐟"),
-    ("grape", "🍇"), ("horse", "🐴"), ("pig", "🐷"), ("rabbit", "🐰"), ("star", "⭐"),
-    ("tree", "🌳"), ("umbrella", "☂️"), ("water", "💧"), ("box", "📦"), ("cow", "🐮"),
-    ("chicken", "🐔"), ("car", "🚗"), ("house", "🏠"), ("sun", "☀️"), ("moon", "🌙"),
-    ("heart", "❤️"), ("flower", "🌸"), ("cloud", "☁️"), ("book", "📖"),
+    ("apple", "🍎", "苹果", "ˈæpl"), ("banana", "🍌", "香蕉", "bəˈnɑːnə"),
+    ("cat", "🐱", "猫", "kæt"), ("dog", "🐶", "狗", "dɒɡ"),
+    ("fish", "🐟", "鱼", "fɪʃ"), ("grape", "🍇", "葡萄", "ɡreɪp"),
+    ("horse", "🐴", "马", "hɔːs"), ("pig", "🐷", "猪", "pɪɡ"),
+    ("rabbit", "🐰", "兔子", "ˈræbɪt"), ("star", "⭐", "星星", "stɑː"),
+    ("tree", "🌳", "树", "triː"), ("umbrella", "☂️", "雨伞", "ʌmˈbrelə"),
+    ("water", "💧", "水", "ˈwɔːtə"), ("box", "📦", "盒子", "bɒks"),
+    ("cow", "🐮", "奶牛", "kaʊ"), ("chicken", "🐔", "鸡", "ˈtʃɪkɪn"),
+    ("car", "🚗", "汽车", "kɑː"), ("house", "🏠", "房子", "haʊs"),
+    ("sun", "☀️", "太阳", "sʌn"), ("moon", "🌙", "月亮", "muːn"),
+    ("heart", "❤️", "心", "hɑːt"), ("flower", "🌸", "花", "ˈflaʊə"),
+    ("cloud", "☁️", "云", "klaʊd"), ("book", "📖", "书", "bʊk"),
 ]
+
+# 字母名称的音标
+LETTER_IPA = {
+    "A": "eɪ", "B": "biː", "C": "siː", "D": "diː", "E": "iː", "F": "ef",
+    "G": "dʒiː", "H": "eɪtʃ", "I": "aɪ", "J": "dʒeɪ", "K": "keɪ", "L": "el",
+    "M": "em", "N": "en", "O": "əʊ", "P": "piː", "Q": "kjuː", "R": "ɑː",
+    "S": "es", "T": "tiː", "U": "juː", "V": "viː", "W": "ˈdʌbljuː",
+    "X": "eks", "Y": "waɪ", "Z": "ziː",
+}
 
 LEVELS = {
     1: "大小写配对",
@@ -70,8 +86,8 @@ def _listen_letter(rng):
 
 
 def _picture_word(rng):
-    word, emoji = rng.choice(WORDS)
-    options = _options(rng, word, [item for item, _ in WORDS])
+    word, emoji, _, _ = rng.choice(WORDS)
+    options = _options(rng, word, [item[0] for item in WORDS])
     return (
         {"type": "picture_word", "emoji": emoji, "options": options},
         {"value": word},
@@ -79,7 +95,7 @@ def _picture_word(rng):
 
 
 def _missing_word_letter(rng):
-    word, emoji = rng.choice(WORDS)
+    word, emoji, _, _ = rng.choice(WORDS)
     position = rng.randrange(len(word))
     answer = word[position]
     masked = word[:position] + "_" + word[position + 1:]
@@ -93,9 +109,15 @@ def _missing_word_letter(rng):
 def _read_item(rng):
     if rng.random() < 0.5:
         letter = rng.choice(ALPHABET)
-        return ({"type": "read", "text": letter, "speech": letter}, {"value": "ok"})
-    word, _ = rng.choice(WORDS)
-    return ({"type": "read", "text": word, "speech": word}, {"value": "ok"})
+        return (
+            {"type": "read", "text": letter, "speech": letter, "ipa": LETTER_IPA[letter]},
+            {"value": "ok"},
+        )
+    word, _, chinese, ipa = rng.choice(WORDS)
+    return (
+        {"type": "read", "text": word, "speech": word, "chinese": chinese, "ipa": ipa},
+        {"value": "ok"},
+    )
 
 
 def _write_item(rng, count=4):

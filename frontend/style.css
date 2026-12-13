@@ -1003,6 +1003,18 @@ body.other-view .keypad {
   margin: 4px 0 8px;
 }
 
+.language-ipa {
+  font-size: 18px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.language-chinese {
+  font-size: 18px;
+  color: #4b5563;
+  margin-top: 2px;
+}
+
 .choice-list {
   display: flex;
   flex-wrap: wrap;

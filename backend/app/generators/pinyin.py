@@ -115,7 +115,7 @@ def _read_item(rng):
     else:
         text, speech = rng.choice(FINALS)
     return (
-        {"type": "read", "text": text, "speech": speech},
+        {"type": "read", "text": text, "speech": speech, "chinese": speech},
         {"value": "ok"},
     )
 

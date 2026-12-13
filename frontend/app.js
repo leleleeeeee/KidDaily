@@ -893,6 +893,12 @@
         head.appendChild(soundButton(prompt.speech, voice));
       }
       card.appendChild(head);
+      if (prompt.ipa) {
+        card.appendChild(el('div', 'language-ipa', '/' + prompt.ipa + '/'));
+      }
+      if (prompt.chinese) {
+        card.appendChild(el('div', 'language-chinese', prompt.chinese));
+      }
       card.appendChild(el('div', 'language-note', '大声读一遍'));
     } else {
       card.appendChild(el('div', 'language-note', '在四线三格里照着写一写'));

@@ -28,10 +28,12 @@ class EnglishTest(unittest.TestCase):
                     if item_type != "read":
                         self.assertIn(answer["value"], prompt["options"])
 
-    def test_words_have_emoji(self):
-        for word, emoji in english.WORDS:
+    def test_words_have_details(self):
+        for word, emoji, chinese, ipa in english.WORDS:
             self.assertTrue(word.islower())
             self.assertTrue(emoji)
+            self.assertTrue(chinese)
+            self.assertTrue(ipa)
 
     def test_options_are_unique(self):
         rng = random.Random(2)
