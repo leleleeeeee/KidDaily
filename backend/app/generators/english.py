@@ -4,6 +4,15 @@ import string
 
 ALPHABET = list(string.ascii_uppercase)
 
+# 字母名称的音标
+LETTER_IPA = {
+    "A": "eɪ", "B": "biː", "C": "siː", "D": "diː", "E": "iː", "F": "ef",
+    "G": "dʒiː", "H": "eɪtʃ", "I": "aɪ", "J": "dʒeɪ", "K": "keɪ", "L": "el",
+    "M": "em", "N": "en", "O": "əʊ", "P": "piː", "Q": "kjuː", "R": "ɑː",
+    "S": "es", "T": "tiː", "U": "juː", "V": "viː", "W": "ˈdʌbljuː",
+    "X": "eks", "Y": "waɪ", "Z": "ziː",
+}
+
 # 单词配老版本系统也支持的常见 emoji：(单词, emoji, 中文, 音标)
 WORDS = [
     ("apple", "🍎", "苹果", "ˈæpl"), ("banana", "🍌", "香蕉", "bəˈnɑːnə"),
@@ -20,14 +29,40 @@ WORDS = [
     ("cloud", "☁️", "云", "klaʊd"), ("book", "📖", "书", "bʊk"),
 ]
 
-# 字母名称的音标
-LETTER_IPA = {
-    "A": "eɪ", "B": "biː", "C": "siː", "D": "diː", "E": "iː", "F": "ef",
-    "G": "dʒiː", "H": "eɪtʃ", "I": "aɪ", "J": "dʒeɪ", "K": "keɪ", "L": "el",
-    "M": "em", "N": "en", "O": "əʊ", "P": "piː", "Q": "kjuː", "R": "ɑː",
-    "S": "es", "T": "tiː", "U": "juː", "V": "viː", "W": "ˈdʌbljuː",
-    "X": "eks", "Y": "waɪ", "Z": "ziː",
+# 字母学习示例（emoji 选用旧系统也支持的字符）
+LETTER_EXAMPLES = {
+    "A": ("apple", "🍎"), "B": ("book", "📖"), "C": ("cat", "🐱"), "D": ("dog", "🐶"),
+    "E": ("egg", "🥚"), "F": ("fish", "🐟"), "G": ("grape", "🍇"), "H": ("horse", "🐴"),
+    "I": ("ice cream", "🍦"), "J": ("juice", "🍹"), "K": ("key", "🔑"), "L": ("lion", "🦁"),
+    "M": ("moon", "🌙"), "N": ("nose", "👃"), "O": ("orange", "🍊"), "P": ("pig", "🐷"),
+    "Q": ("queen", "👑"), "R": ("rabbit", "🐰"), "S": ("sun", "☀️"), "T": ("tree", "🌳"),
+    "U": ("umbrella", "☂️"), "V": ("van", "🚐"), "W": ("water", "💧"), "X": ("box", "📦"),
+    "Y": ("yellow", "💛"), "Z": ("zebra", "🦓"),
 }
+
+# 音标学习：(音标, 例词, emoji, 说明)
+PHONETICS = [
+    ("æ", "apple", "🍎", "短元音"),
+    ("ɪ", "fish", "🐟", "短元音"),
+    ("ɒ", "dog", "🐶", "短元音"),
+    ("ʌ", "sun", "☀️", "短元音"),
+    ("ə", "banana", "🍌", "弱读音"),
+    ("ɑː", "car", "🚗", "长元音"),
+    ("ɔː", "horse", "🐴", "长元音"),
+    ("uː", "moon", "🌙", "长元音"),
+    ("eɪ", "day", "☀️", "双元音"),
+    ("aɪ", "my", "", "双元音"),
+    ("əʊ", "go", "", "双元音"),
+    ("aʊ", "cow", "🐮", "双元音"),
+    ("p", "pen", "", "辅音"),
+    ("b", "book", "📖", "辅音"),
+    ("t", "tree", "🌳", "辅音"),
+    ("d", "dog", "🐶", "辅音"),
+    ("k", "cat", "🐱", "辅音"),
+    ("f", "fish", "🐟", "辅音"),
+    ("s", "sun", "☀️", "辅音"),
+    ("m", "moon", "🌙", "辅音"),
+]
 
 LEVELS = {
     1: "大小写配对",
@@ -37,6 +72,8 @@ LEVELS = {
     5: "单词缺字母",
     6: "跟读",
     7: "书写",
+    8: "字母学习",
+    9: "音标学习",
 }
 DEFAULT_LEVEL = 1
 MAX_LEVEL = max(LEVELS)
@@ -130,6 +167,36 @@ def _write_item(rng, count=4):
     return ({"type": "write", "text": picked}, {"value": "ok"})
 
 
+def _learn_letter_item(rng):
+    letter = rng.choice(ALPHABET)
+    word, emoji = LETTER_EXAMPLES[letter]
+    return (
+        {
+            "type": "read",
+            "text": letter + " " + letter.lower(),
+            "ipa": LETTER_IPA[letter],
+            "example": emoji + " " + word,
+            "speech": letter + ", " + word,
+        },
+        {"value": "ok"},
+    )
+
+
+def _learn_phonetic_item(rng):
+    symbol, word, emoji, note = rng.choice(PHONETICS)
+    example = ((emoji + " ") if emoji else "") + word
+    return (
+        {
+            "type": "read",
+            "text": "/" + symbol + "/",
+            "chinese": note,
+            "example": example,
+            "speech": word,
+        },
+        {"value": "ok"},
+    )
+
+
 # 每种题型一个生成器，一页只练一种
 GENERATORS = {
     1: _match_case,
@@ -138,6 +205,8 @@ GENERATORS = {
     4: _picture_word,
     5: _missing_word_letter,
     6: _read_item,
+    8: _learn_letter_item,
+    9: _learn_phonetic_item,
 }
 
 

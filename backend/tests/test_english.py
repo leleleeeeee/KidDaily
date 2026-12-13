@@ -15,6 +15,8 @@ class EnglishTest(unittest.TestCase):
             5: "missing_word_letter",
             6: "read",
             7: "write",
+            8: "read",
+            9: "read",
         }
         for level, item_type in expected.items():
             items = english.generate_items(rng, level, 5)

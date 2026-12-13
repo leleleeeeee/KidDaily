@@ -29,11 +29,11 @@ MAX_PAGES = 10
 
 DEFAULT_WEEKDAY_PLAN = [{"kind": "auto", "level": "auto", "count": None}]
 DEFAULT_WEEKDAY_PLANS = [
-    {"theme": "数学日", "pages": [{"kind": "math", "level": "2", "count": None}]},
-    {"theme": "语文日", "pages": [{"kind": "chinese", "level": "auto", "count": None}]},
-    {"theme": "拼音日", "pages": [{"kind": "pinyin", "level": "1", "count": None}]},
-    {"theme": "英语日", "pages": [{"kind": "english", "level": "1", "count": None}]},
-    {"theme": "数独日", "pages": [{"kind": "sudoku", "level": "1", "count": None}]},
+    {"theme": "拼音学习", "pages": [{"kind": "pinyin", "level": "5", "count": None}]},
+    {"theme": "英语字母", "pages": [{"kind": "english", "level": "8", "count": None}]},
+    {"theme": "音标学习", "pages": [{"kind": "english", "level": "9", "count": None}]},
+    {"theme": "识字学习", "pages": [{"kind": "chinese", "level": "literacy", "count": None}]},
+    {"theme": "古诗诵读", "pages": [{"kind": "chinese", "level": "poem", "count": None}]},
 ]
 DEFAULT_WEEKEND_PLAN = [
     {"kind": "math", "level": "2", "count": None},

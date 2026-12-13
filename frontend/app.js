@@ -904,6 +904,9 @@
       if (prompt.chinese) {
         card.appendChild(el('div', 'language-chinese', prompt.chinese));
       }
+      if (prompt.example) {
+        card.appendChild(el('div', 'language-example', prompt.example));
+      }
       card.appendChild(el('div', 'language-note', '大声读一遍'));
     } else {
       card.appendChild(el('div', 'language-note', '在四线三格里照着写一写'));
@@ -1585,7 +1588,9 @@
       ['4', '看图选词'],
       ['5', '单词缺字母'],
       ['6', '跟读'],
-      ['7', '书写']
+      ['7', '书写'],
+      ['8', '字母学习'],
+      ['9', '音标学习']
     ]
   };
 
@@ -1607,10 +1612,49 @@
 
   function renderPlans() {
     renderWeekdayTabs();
+    renderThemePresets();
     var entry = plans.weekday[state.selectedWeekday];
     $('weekday-theme').value = entry ? entry.theme : '';
     renderPlan(entry ? entry.pages : [], $('weekday-plan'));
     renderPlan(plans.weekend, $('weekend-plan'));
+  }
+
+  var THEME_PRESETS = [
+    ['拼音学习', [{ kind: 'pinyin', level: '5', count: null }]],
+    ['英语字母', [{ kind: 'english', level: '8', count: null }]],
+    ['音标学习', [{ kind: 'english', level: '9', count: null }]],
+    ['识字学习', [{ kind: 'chinese', level: 'literacy', count: null }]],
+    ['古诗诵读', [{ kind: 'chinese', level: 'poem', count: null }]]
+  ];
+
+  function renderThemePresets() {
+    var box = $('theme-presets');
+    box.innerHTML = '';
+    THEME_PRESETS.forEach(function (preset) {
+      var btn = el('button', 'theme-preset', preset[0]);
+      btn.type = 'button';
+      btn.addEventListener('click', function () {
+        applyThemePreset(preset[0], preset[1]);
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  function applyThemePreset(name, pages) {
+    var entry = plans.weekday[state.selectedWeekday];
+    if (!entry) {
+      return;
+    }
+    var current = entry.pages;
+    var touched = !(current.length === 1 && current[0].kind === 'auto');
+    if (touched && !window.confirm('用「' + name + '」替换这一天的页面？')) {
+      return;
+    }
+    entry.theme = name;
+    entry.pages = pages.map(function (page) {
+      return { kind: page.kind, level: page.level, count: page.count };
+    });
+    renderPlans();
   }
 
   function renderWeekdayTabs() {

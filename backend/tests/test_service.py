@@ -66,8 +66,8 @@ class ServiceTest(unittest.TestCase):
         service.ensure_day(self.conn, WEEKDAY)  # 周一
         pages = self._pages(WEEKDAY)
         self.assertEqual(len(pages), 1)
-        self.assertEqual(pages[0]["kind"], "math")
-        self.assertEqual(service.get_today(self.conn, WEEKDAY)["theme"], "数学日")
+        self.assertEqual(pages[0]["kind"], "pinyin")
+        self.assertEqual(service.get_today(self.conn, WEEKDAY)["theme"], "拼音学习")
 
     def test_ensure_day_is_stable(self):
         service.ensure_day(self.conn, WEEKEND)
@@ -214,7 +214,7 @@ class ServiceTest(unittest.TestCase):
             json.dumps([{"kind": "auto", "level": "auto", "count": None}]),
         )
         plans = service._weekday_plans(self.conn)
-        self.assertEqual(plans[0]["theme"], "数学日")
+        self.assertEqual(plans[0]["theme"], "拼音学习")
 
         custom = [{"kind": "math", "level": "3", "count": 6}]
         service.set_setting(self.conn, "weekday_plan", json.dumps(custom))
@@ -225,13 +225,13 @@ class ServiceTest(unittest.TestCase):
     def test_weekday_themes(self):
         tuesday = "2026-12-15"
         today = service.get_today(self.conn, tuesday)
-        self.assertEqual(today["theme"], "语文日")
-        self.assertIn(today["pages"][0]["kind"], ("literacy", "poem"))
+        self.assertEqual(today["theme"], "英语字母")
+        self.assertEqual(today["pages"][0]["kind"], "english")
 
         friday = "2026-12-18"
         today = service.get_today(self.conn, friday)
-        self.assertEqual(today["theme"], "数独日")
-        self.assertEqual(today["pages"][0]["kind"], "sudoku")
+        self.assertEqual(today["theme"], "古诗诵读")
+        self.assertEqual(today["pages"][0]["kind"], "poem")
 
     def test_plan_round_trip(self):
         plan = [{"kind": "sudoku", "level": "7", "count": 1}]
