@@ -16,6 +16,7 @@
     pagePassed: false,
     practicePage: null,
     practicePassed: false,
+    selectedWeekday: 0,
     modalChar: null,
     parentPin: null,
     calendarMonth: null,
@@ -167,7 +168,11 @@
     if (!state.today) {
       return;
     }
-    $('today-date').textContent = formatDate(state.today.date);
+    var dateText = formatDate(state.today.date);
+    if (state.today.theme) {
+      dateText += ' · ' + state.today.theme;
+    }
+    $('today-date').textContent = dateText;
     var streak = state.today.checkin.streak;
     $('streak-badge').textContent = streak > 0 ? '🔥 连续 ' + streak + ' 天' : '🌱 今天开始打卡';
     renderStrip();
@@ -1475,7 +1480,7 @@
     $('parent-save').addEventListener('click', function () {
       api('POST', '/parent/settings', {
         pin: state.parentPin,
-        weekday_plan: plans.weekday,
+        weekday_plans: plans.weekday,
         weekend_plan: plans.weekend
       }).then(function () {
         $('parent-msg2').textContent = '已保存。对新生成的题目生效（今天的题目不变）。';
@@ -1486,6 +1491,12 @@
 
     $('weekday-add').addEventListener('click', function () {
       addPlanPage('weekday');
+    });
+    $('weekday-theme').addEventListener('input', function () {
+      var entry = plans.weekday[state.selectedWeekday];
+      if (entry) {
+        entry.theme = $('weekday-theme').value;
+      }
     });
     $('weekend-add').addEventListener('click', function () {
       addPlanPage('weekend');
@@ -1510,7 +1521,9 @@
 
   function loadParentSettings() {
     api('GET', '/parent/settings', null, { 'X-Parent-Pin': state.parentPin }).then(function (data) {
-      plans.weekday = data.weekday_plan.slice();
+      plans.weekday = data.weekday_plans.map(function (entry) {
+        return { theme: entry.theme || '', pages: entry.pages.slice() };
+      });
       plans.weekend = data.weekend_plan.slice();
       renderPlans();
     });
@@ -1579,7 +1592,7 @@
   var COUNT_OPTIONS = {
     auto: [['', '默认数量']],
     math: [['', '默认 12 题'], ['3', '3 题'], ['6', '6 题'], ['9', '9 题'], ['12', '12 题'], ['15', '15 题']],
-    sudoku: [['', '默认 1 盘'], ['1', '1 盘'], ['2', '2 盘']],
+    sudoku: [['', '默认 1 盘'], ['1', '1 盘'], ['2', '2 盘'], ['3', '3 盘']],
     chinese: [['', '默认'], ['4', '4 个字'], ['6', '6 个字'], ['8', '8 个字'], ['10', '10 个字'], ['12', '12 个字']],
     pinyin: [['', '默认 10 题'], ['6', '6 题'], ['8', '8 题'], ['10', '10 题'], ['12', '12 题'], ['15', '15 题']],
     english: [['', '默认 10 题'], ['6', '6 题'], ['8', '8 题'], ['10', '10 题'], ['12', '12 题'], ['15', '15 题']]
@@ -1593,13 +1606,30 @@
   }
 
   function renderPlans() {
-    renderPlan('weekday', $('weekday-plan'));
-    renderPlan('weekend', $('weekend-plan'));
+    renderWeekdayTabs();
+    var entry = plans.weekday[state.selectedWeekday];
+    $('weekday-theme').value = entry ? entry.theme : '';
+    renderPlan(entry ? entry.pages : [], $('weekday-plan'));
+    renderPlan(plans.weekend, $('weekend-plan'));
   }
 
-  function renderPlan(key, container) {
+  function renderWeekdayTabs() {
+    var tabs = $('weekday-tabs');
+    tabs.innerHTML = '';
+    ['周一', '周二', '周三', '周四', '周五'].forEach(function (name, index) {
+      var tab = el('button', 'day-tab' + (index === state.selectedWeekday ? ' active' : ''), name);
+      tab.type = 'button';
+      tab.addEventListener('click', function () {
+        state.selectedWeekday = index;
+        renderPlans();
+      });
+      tabs.appendChild(tab);
+    });
+  }
+
+  function renderPlan(list, container) {
     container.innerHTML = '';
-    plans[key].forEach(function (spec, index) {
+    list.forEach(function (spec, index) {
       var row = el('div', 'plan-row');
       row.appendChild(el('span', 'plan-index', String(index + 1)));
 
@@ -1628,10 +1658,10 @@
       var remove = el('button', 'plan-remove', '✕');
       remove.type = 'button';
       remove.addEventListener('click', function () {
-        if (plans[key].length <= 1) {
-          plans[key] = [{ kind: 'auto', level: 'auto', count: null }];
+        if (list.length <= 1) {
+          list.splice(0, list.length, { kind: 'auto', level: 'auto', count: null });
         } else {
-          plans[key].splice(index, 1);
+          list.splice(index, 1);
         }
         renderPlans();
       });
@@ -1654,10 +1684,13 @@
   }
 
   function addPlanPage(key) {
-    if (plans[key].length >= 10) {
+    var list = key === 'weekday'
+      ? plans.weekday[state.selectedWeekday].pages
+      : plans.weekend;
+    if (list.length >= 10) {
       return;
     }
-    plans[key].push({ kind: 'auto', level: 'auto', count: null });
+    list.push({ kind: 'auto', level: 'auto', count: null });
     renderPlans();
   }
 

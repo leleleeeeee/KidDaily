@@ -46,6 +46,12 @@ class ServiceTest(unittest.TestCase):
             self._pass_page(day, page["id"])
         return pages
 
+    def _set_weekday_pages(self, pages, theme=""):
+        service.update_parent_settings(
+            self.conn,
+            weekday_plans=[{"theme": theme, "pages": pages} for _ in range(5)],
+        )
+
     def test_default_weekend_plan(self):
         service.ensure_day(self.conn, WEEKEND)
         pages = self._pages(WEEKEND)
@@ -57,10 +63,11 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(counts["sudoku"], 2)
 
     def test_default_weekday_plan(self):
-        service.ensure_day(self.conn, WEEKDAY)
+        service.ensure_day(self.conn, WEEKDAY)  # 周一
         pages = self._pages(WEEKDAY)
         self.assertEqual(len(pages), 1)
-        self.assertIn(pages[0]["kind"], ("math", "sudoku", "literacy", "poem"))
+        self.assertEqual(pages[0]["kind"], "math")
+        self.assertEqual(service.get_today(self.conn, WEEKDAY)["theme"], "数学日")
 
     def test_ensure_day_is_stable(self):
         service.ensure_day(self.conn, WEEKEND)
@@ -107,9 +114,7 @@ class ServiceTest(unittest.TestCase):
         self.assertIsNone(service.get_today(self.conn, WEEKEND)["current_page_id"])
 
     def test_self_check_page_requires_confirmation(self):
-        service.update_parent_settings(
-            self.conn, weekday_plan=[{"kind": "chinese", "level": "literacy", "count": 4}]
-        )
+        self._set_weekday_pages([{"kind": "chinese", "level": "literacy", "count": 4}])
         service.ensure_day(self.conn, WEEKDAY)
         page = self._pages(WEEKDAY)[0]
         self.assertFalse(service.get_today(self.conn, WEEKDAY)["pages"][0]["passed"])
@@ -118,9 +123,7 @@ class ServiceTest(unittest.TestCase):
         self.assertTrue(result["checkin"]["passed"])
 
     def test_wrong_answer_reduces_stars(self):
-        service.update_parent_settings(
-            self.conn, weekday_plan=[{"kind": "math", "level": "2", "count": 6}]
-        )
+        self._set_weekday_pages([{"kind": "math", "level": "2", "count": 6}])
         service.ensure_day(self.conn, WEEKDAY)
         page = self._pages(WEEKDAY)[0]
         answers = self._page_answers(page["id"])
@@ -133,9 +136,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(result["checkin"]["stars"], 2)
 
     def test_streak_and_history(self):
-        service.update_parent_settings(
-            self.conn, weekday_plan=[{"kind": "math", "level": "2", "count": 6}]
-        )
+        self._set_weekday_pages([{"kind": "math", "level": "2", "count": 6}])
         service.ensure_day(self.conn, WEEKDAY)
         page = self._pages(WEEKDAY)[0]
         self._pass_page(WEEKDAY, page["id"])
@@ -167,9 +168,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(len(self._pages(WEEKEND)), 3)
 
     def test_math_count_limits(self):
-        service.update_parent_settings(
-            self.conn, weekday_plan=[{"kind": "math", "level": "1", "count": 15}]
-        )
+        self._set_weekday_pages([{"kind": "math", "level": "1", "count": 15}])
         service.ensure_day(self.conn, WEEKDAY)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM questions").fetchone()[0], 15)
 
@@ -198,7 +197,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM checkins").fetchone()[0], 0)
 
     def test_language_pages(self):
-        service.update_parent_settings(self.conn, weekday_plan=[
+        self._set_weekday_pages([
             {"kind": "pinyin", "level": "1", "count": 4},
             {"kind": "english", "level": "2", "count": 4},
         ])
@@ -209,12 +208,37 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(counts["pinyin"], 4)
         self.assertEqual(counts["english"], 4)
 
+    def test_legacy_weekday_plan_migration(self):
+        service.set_setting(
+            self.conn, "weekday_plan",
+            json.dumps([{"kind": "auto", "level": "auto", "count": None}]),
+        )
+        plans = service._weekday_plans(self.conn)
+        self.assertEqual(plans[0]["theme"], "数学日")
+
+        custom = [{"kind": "math", "level": "3", "count": 6}]
+        service.set_setting(self.conn, "weekday_plan", json.dumps(custom))
+        plans = service._weekday_plans(self.conn)
+        self.assertEqual(plans[0]["pages"], custom)
+        self.assertEqual(plans[0]["theme"], "")
+
+    def test_weekday_themes(self):
+        tuesday = "2026-12-15"
+        today = service.get_today(self.conn, tuesday)
+        self.assertEqual(today["theme"], "语文日")
+        self.assertIn(today["pages"][0]["kind"], ("literacy", "poem"))
+
+        friday = "2026-12-18"
+        today = service.get_today(self.conn, friday)
+        self.assertEqual(today["theme"], "数独日")
+        self.assertEqual(today["pages"][0]["kind"], "sudoku")
+
     def test_plan_round_trip(self):
         plan = [{"kind": "sudoku", "level": "7", "count": 1}]
         service.update_parent_settings(self.conn, weekend_plan=plan)
         settings = service.get_parent_settings(self.conn)
         self.assertEqual(settings["weekend_plan"], plan)
-        self.assertEqual(len(settings["weekday_plan"]), 1)
+        self.assertEqual(len(settings["weekday_plans"]), 5)
 
     def test_old_literacy_page_is_healed(self):
         service.update_parent_settings(
@@ -258,9 +282,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM checkins").fetchone()[0], 1)
 
     def test_completed_literacy_page_is_not_healed(self):
-        service.update_parent_settings(
-            self.conn, weekday_plan=[{"kind": "chinese", "level": "literacy", "count": 8}]
-        )
+        self._set_weekday_pages([{"kind": "chinese", "level": "literacy", "count": 8}])
         service.ensure_day(self.conn, WEEKDAY)
         page = self._pages(WEEKDAY)[0]
         service.submit_page(self.conn, WEEKDAY, page["id"], {})

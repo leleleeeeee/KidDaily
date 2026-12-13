@@ -28,6 +28,13 @@ MATH_COUNTS = (3, 6, 9, 12, 15)
 MAX_PAGES = 10
 
 DEFAULT_WEEKDAY_PLAN = [{"kind": "auto", "level": "auto", "count": None}]
+DEFAULT_WEEKDAY_PLANS = [
+    {"theme": "数学日", "pages": [{"kind": "math", "level": "2", "count": None}]},
+    {"theme": "语文日", "pages": [{"kind": "chinese", "level": "auto", "count": None}]},
+    {"theme": "拼音日", "pages": [{"kind": "pinyin", "level": "1", "count": None}]},
+    {"theme": "英语日", "pages": [{"kind": "english", "level": "1", "count": None}]},
+    {"theme": "数独日", "pages": [{"kind": "sudoku", "level": "1", "count": None}]},
+]
 DEFAULT_WEEKEND_PLAN = [
     {"kind": "math", "level": "2", "count": None},
     {"kind": "math", "level": "2", "count": None},
@@ -77,9 +84,48 @@ def _plan_setting(conn, key, default):
     return [dict(spec) for spec in default]
 
 
+def _weekday_plans(conn):
+    """周中五天的编排（周一~周五），兼容旧版单一 weekday_plan。"""
+    raw = get_setting(conn, "weekday_plans")
+    if raw:
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            value = None
+        if isinstance(value, list) and len(value) == 5:
+            return value
+    legacy = get_setting(conn, "weekday_plan")
+    if legacy:
+        try:
+            pages = json.loads(legacy)
+        except ValueError:
+            pages = None
+        # 旧版的默认值直接升级为主题式默认，用户自定义过的照旧保留
+        if isinstance(pages, list) and pages and pages != DEFAULT_WEEKDAY_PLAN:
+            return [{"theme": "", "pages": pages} for _ in range(5)]
+    return [
+        {"theme": item["theme"], "pages": [dict(page) for page in item["pages"]]}
+        for item in DEFAULT_WEEKDAY_PLANS
+    ]
+
+
+def _day_plan(conn, day):
+    """返回 (页面编排, 主题名称)。"""
+    weekday = dt.date.fromisoformat(day).weekday()
+    if weekday >= 5:
+        return _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN), ""
+    plans = _weekday_plans(conn)
+    entry = plans[weekday] if weekday < len(plans) else plans[0]
+    pages = entry.get("pages") if isinstance(entry, dict) else None
+    if not isinstance(pages, list) or not pages:
+        pages = DEFAULT_WEEKDAY_PLAN
+    theme = entry.get("theme", "") if isinstance(entry, dict) else ""
+    return pages, theme
+
+
 def get_parent_settings(conn):
     return {
-        "weekday_plan": _plan_setting(conn, "weekday_plan", DEFAULT_WEEKDAY_PLAN),
+        "weekday_plans": _weekday_plans(conn),
         "weekend_plan": _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN),
         "default_counts": DEFAULT_ITEM_COUNTS,
         "math_max_level": math_gen.MAX_LEVEL,
@@ -87,9 +133,9 @@ def get_parent_settings(conn):
     }
 
 
-def update_parent_settings(conn, weekday_plan=None, weekend_plan=None):
-    if weekday_plan is not None:
-        set_setting(conn, "weekday_plan", json.dumps(weekday_plan, ensure_ascii=False))
+def update_parent_settings(conn, weekday_plans=None, weekend_plan=None):
+    if weekday_plans is not None:
+        set_setting(conn, "weekday_plans", json.dumps(weekday_plans, ensure_ascii=False))
     if weekend_plan is not None:
         set_setting(conn, "weekend_plan", json.dumps(weekend_plan, ensure_ascii=False))
 
@@ -103,11 +149,7 @@ def ensure_day(conn, day):
         _heal_literacy_pages(conn, day)
         return
     rng = random.Random("kiddaily:%s" % day)
-    is_weekend = dt.date.fromisoformat(day).weekday() >= 5
-    if is_weekend:
-        plan = _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN)
-    else:
-        plan = _plan_setting(conn, "weekday_plan", DEFAULT_WEEKDAY_PLAN)
+    plan, _ = _day_plan(conn, day)
     created = dt.datetime.now().isoformat(timespec="seconds")
 
     try:
@@ -389,6 +431,7 @@ def get_today(conn, day):
         "pages": result_pages,
         "current_page_id": current,
         "checkin": checkin,
+        "theme": _day_plan(conn, day)[1],
         "progress": {"passed_pages": passed_pages, "total_pages": len(result_pages)},
     }
 
