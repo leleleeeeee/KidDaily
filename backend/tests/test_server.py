@@ -160,7 +160,7 @@ class ServerTest(unittest.TestCase):
 
         status, _ = self._request(
             "POST", "/api/parent/settings",
-            {"pin": "2468", "weekend_plan": [{"kind": "pinyin", "level": "1", "count": 15}]},
+            {"pin": "2468", "weekend_plan": [{"kind": "pinyin", "level": "1", "count": 16}]},
         )
         self.assertEqual(status, 400)
 

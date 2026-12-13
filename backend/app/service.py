@@ -23,7 +23,7 @@ CHINESE_ACTIVITIES = ("literacy", "poem")
 # 这两种页面无法自动判分，由孩子写完确认
 SELF_CHECK_KINDS = ("literacy", "poem")
 
-DEFAULT_ITEM_COUNTS = {"math": 6, "sudoku": 1, "literacy": 8, "poem": 1, "pinyin": 6, "english": 6}
+DEFAULT_ITEM_COUNTS = {"math": 12, "sudoku": 1, "literacy": 8, "poem": 1, "pinyin": 10, "english": 10}
 MATH_COUNTS = (3, 6, 9, 12, 15)
 MAX_PAGES = 10
 
@@ -132,11 +132,11 @@ def _resolve_spec(rng, spec):
 
     if kind == "pinyin":
         page_level = _random_level(rng, pinyin.MAX_LEVEL) if level == "auto" else _safe_level(level, pinyin.MAX_LEVEL)
-        return "pinyin", page_level, min(count or DEFAULT_ITEM_COUNTS["pinyin"], 10)
+        return "pinyin", page_level, min(count or DEFAULT_ITEM_COUNTS["pinyin"], 15)
 
     if kind == "english":
         page_level = _random_level(rng, english.MAX_LEVEL) if level == "auto" else _safe_level(level, english.MAX_LEVEL)
-        return "english", page_level, min(count or DEFAULT_ITEM_COUNTS["english"], 10)
+        return "english", page_level, min(count or DEFAULT_ITEM_COUNTS["english"], 15)
 
     if kind == "chinese":
         activity = level if level in CHINESE_ACTIVITIES else rng.choice(CHINESE_ACTIVITIES)

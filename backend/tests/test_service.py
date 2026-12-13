@@ -53,7 +53,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual([p["kind"] for p in pages[:4]], ["math", "math", "sudoku", "sudoku"])
         self.assertIn(pages[4]["kind"], ("literacy", "poem"))
         counts = dict(self.conn.execute("SELECT kind, COUNT(*) FROM questions GROUP BY kind").fetchall())
-        self.assertEqual(counts["math"], 12)
+        self.assertEqual(counts["math"], 24)
         self.assertEqual(counts["sudoku"], 2)
 
     def test_default_weekday_plan(self):

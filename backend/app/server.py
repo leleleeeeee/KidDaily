@@ -290,7 +290,7 @@ def _valid_plan(value):
                 return None
             if kind == "sudoku" and count > 2:
                 return None
-            if kind in ("pinyin", "english") and count > 10:
+            if kind in ("pinyin", "english") and count > 15:
                 return None
         plan.append({"kind": kind, "level": level, "count": count})
     return plan
