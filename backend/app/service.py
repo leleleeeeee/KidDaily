@@ -12,7 +12,7 @@ import os
 import random
 import sqlite3
 
-from . import curriculum
+from . import curriculum, kinds
 from .generators import english, literacy, math_gen, pinyin, poem, sudoku
 
 BACKUP_KEEP = 30
@@ -24,8 +24,9 @@ CHINESE_ACTIVITIES = ("literacy", "poem")
 # 这两种页面无法自动判分，由孩子写完确认
 SELF_CHECK_KINDS = ("literacy", "poem")
 
-DEFAULT_ITEM_COUNTS = {"math": 12, "sudoku": 2, "literacy": 8, "poem": 1, "pinyin": 10, "english": 10}
-MATH_COUNTS = (3, 6, 9, 12, 15)
+# 题型元数据的单一来源在 kinds.py；这里保留别名供既有代码与测试引用
+DEFAULT_ITEM_COUNTS = kinds.DEFAULT_COUNTS
+MATH_COUNTS = kinds.MATH_COUNTS
 MAX_PAGES = 10
 
 DEFAULT_WEEKEND_PLAN = [
@@ -97,11 +98,15 @@ def get_parent_settings(conn):
                 "name": entry["name"],
                 "total": len(entry["pool"]),
                 "week_total": min(len(entry["pool"]), entry.get("week_size") or len(entry["pool"])),
+                "per_day": curriculum.distribute(
+                    min(len(entry["pool"]), entry.get("week_size") or len(entry["pool"]))
+                ),
             }
             for key, entry in curriculum.CURRICULA.items()
         ],
         "weekend_plan": _plan_setting(conn, "weekend_plan", DEFAULT_WEEKEND_PLAN),
         "default_counts": DEFAULT_ITEM_COUNTS,
+        "kind_meta": kinds.meta(),
         "math_max_level": math_gen.MAX_LEVEL,
         "sudoku_max_level": sudoku.MAX_LEVEL,
     }
@@ -155,36 +160,41 @@ def _resolve_spec(rng, spec):
 
     if kind == "pinyin":
         page_level = _random_level(rng, pinyin.MAX_LEVEL) if level == "auto" else _safe_level(level, pinyin.MAX_LEVEL)
-        return "pinyin", page_level, min(count or DEFAULT_ITEM_COUNTS["pinyin"], 15)
+        return "pinyin", page_level, _count_or_default(count, DEFAULT_ITEM_COUNTS["pinyin"], kinds.MAX_COUNTS["pinyin"])
 
     if kind == "english":
         page_level = _random_level(rng, english.MAX_LEVEL) if level == "auto" else _safe_level(level, english.MAX_LEVEL)
-        return "english", page_level, min(count or DEFAULT_ITEM_COUNTS["english"], 15)
+        return "english", page_level, _count_or_default(count, DEFAULT_ITEM_COUNTS["english"], kinds.MAX_COUNTS["english"])
 
     if kind == "chinese":
         activity = level if level in CHINESE_ACTIVITIES else rng.choice(CHINESE_ACTIVITIES)
         if activity == "poem":
             return "poem", 1, 1
-        return "literacy", 1, count or DEFAULT_ITEM_COUNTS["literacy"]
+        return "literacy", 1, _count_or_default(count, DEFAULT_ITEM_COUNTS["literacy"], kinds.MAX_COUNTS["chinese"])
 
     if kind == "math":
         if level == "auto":
             level = rng.randint(math_gen.MIN_LEVEL, math_gen.MAX_LEVEL)
         else:
-            try:
-                level = int(level)
-            except (TypeError, ValueError):
-                level = rng.randint(math_gen.MIN_LEVEL, math_gen.MAX_LEVEL)
+            level = _safe_level(level, math_gen.MAX_LEVEL)
         return "math", level, _math_count(count)
 
     if level == "auto":
         level = rng.randint(1, sudoku.MAX_LEVEL)
     else:
-        try:
-            level = int(level)
-        except (TypeError, ValueError):
-            level = rng.randint(1, sudoku.MAX_LEVEL)
-    return "sudoku", level, count or DEFAULT_ITEM_COUNTS["sudoku"]
+        level = _safe_level(level, sudoku.MAX_LEVEL)
+    return "sudoku", level, _count_or_default(count, DEFAULT_ITEM_COUNTS["sudoku"], kinds.MAX_COUNTS["sudoku"])
+
+
+def _count_or_default(count, default, cap):
+    """题量：空缺用默认值，否则钳制到 1..cap。无法解析时用默认值。"""
+    if count is None or count == "":
+        return default
+    try:
+        count = int(count)
+    except (TypeError, ValueError):
+        return default
+    return max(1, min(cap, count))
 
 
 def _math_count(count):
@@ -209,7 +219,7 @@ def _safe_level(value, maximum):
 
 def _create_page(conn, day, kind, seq, rng, level, count, created):
     cursor = conn.execute(
-        "INSERT INTO pages(day, kind, seq, bonus, created_at) VALUES (?, ?, ?, 0, ?)",
+        "INSERT INTO pages(day, kind, seq, created_at) VALUES (?, ?, ?, ?)",
         (day, kind, seq, created),
     )
     page_id = cursor.lastrowid
@@ -247,7 +257,7 @@ def _create_page(conn, day, kind, seq, rng, level, count, created):
 
 def _create_page_with_items(conn, day, kind, seq, level, items, created):
     cursor = conn.execute(
-        "INSERT INTO pages(day, kind, seq, bonus, created_at) VALUES (?, ?, ?, 0, ?)",
+        "INSERT INTO pages(day, kind, seq, created_at) VALUES (?, ?, ?, ?)",
         (day, kind, seq, created),
     )
     page_id = cursor.lastrowid

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from app import curriculum, db, service
-from app.generators import pinyin
+from app.generators import math_gen, pinyin, sudoku
 
 WEEKEND = "2026-12-12"  # 周六
 WEEKDAY = "2026-12-14"  # 周一
@@ -178,6 +178,29 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(kind, "math")
         self.assertIn(count, service.MATH_COUNTS)
         self.assertEqual(count, 3)
+
+    def test_out_of_range_spec_is_clamped(self):
+        # 历史配置里的越界难度/题量统一钳制，不静默变成别的难度
+        rng = random.Random(1)
+        kind, level, count = service._resolve_spec(rng, {"kind": "sudoku", "level": "99", "count": 9})
+        self.assertEqual((kind, level, count), ("sudoku", sudoku.MAX_LEVEL, 3))
+        kind, level, _ = service._resolve_spec(rng, {"kind": "math", "level": "99", "count": 12})
+        self.assertEqual(kind, "math")
+        self.assertEqual(level, math_gen.MAX_LEVEL)
+
+    def test_meta_is_single_source(self):
+        from app import kinds
+        meta = kinds.meta()
+        by_kind = {entry["kind"]: entry for entry in meta["kinds"]}
+        self.assertEqual(sorted(by_kind), ["chinese", "english", "math", "pinyin", "sudoku"])
+        self.assertEqual(by_kind["math"]["tiers"], [9, 12, 15])
+        self.assertEqual(by_kind["sudoku"]["tiers"], [1, 2, 3])
+        self.assertEqual([lvl["value"] for lvl in by_kind["sudoku"]["levels"]], ["1", "2", "3"])
+        self.assertEqual(by_kind["math"]["default_count"], service.DEFAULT_ITEM_COUNTS["math"])
+        # 家长设置回传同一份 meta，前端只消费这一份
+        settings = service.get_parent_settings(self.conn)
+        self.assertEqual(settings["kind_meta"]["kinds"][0]["kind"], "math")
+        self.assertEqual(len(settings["curricula"][0]["per_day"]), 5)
 
     def test_practice_page(self):
         page = service.create_practice_page(self.conn, "math", "1", 6)

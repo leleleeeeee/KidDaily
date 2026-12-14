@@ -8,7 +8,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import curriculum, db, service
+from . import curriculum, db, kinds, service
 from .generators import english, math_gen, pinyin, sudoku
 
 MAX_BODY = 1_000_000
@@ -98,6 +98,10 @@ def create_server(config):
                 if method == "GET" and path == "/api/version":
                     version = _asset_version(os.path.realpath(cfg.frontend_dir))
                     return self.send_json({"version": version})
+
+                if method == "GET" and path == "/api/meta":
+                    # 题型选项的单一来源，前端据此渲染，不需要家长密码
+                    return self.send_json(kinds.meta())
 
                 if method == "GET" and path == "/api/today":
                     day = service.today()
@@ -266,19 +270,19 @@ def _valid_plan(value):
             level = str(level)
         if level != "auto":
             if kind == "math":
-                if _level(level, math_gen.MAX_LEVEL) is None:
+                if _level(level, kinds.MAX_LEVELS["math"]) is None:
                     return None
             elif kind == "sudoku":
-                if _level(level, sudoku.MAX_LEVEL) is None:
+                if _level(level, kinds.MAX_LEVELS["sudoku"]) is None:
                     return None
             elif kind == "chinese":
                 if level not in ("literacy", "poem"):
                     return None
             elif kind == "pinyin":
-                if _level(level, pinyin.MAX_LEVEL) is None:
+                if _level(level, kinds.MAX_LEVELS["pinyin"]) is None:
                     return None
             elif kind == "english":
-                if _level(level, english.MAX_LEVEL) is None:
+                if _level(level, kinds.MAX_LEVELS["english"]) is None:
                     return None
             else:
                 return None
@@ -286,11 +290,9 @@ def _valid_plan(value):
         if count is not None:
             if isinstance(count, bool) or not isinstance(count, int) or not (1 <= count <= 20):
                 return None
-            if kind == "math" and count not in (3, 6, 9, 12, 15):
+            if kind == "math" and count not in kinds.MATH_COUNTS:
                 return None
-            if kind == "sudoku" and count > 3:
-                return None
-            if kind in ("pinyin", "english") and count > 15:
+            if kind in kinds.MAX_COUNTS and count > kinds.MAX_COUNTS[kind]:
                 return None
         plan.append({"kind": kind, "level": level, "count": count})
     return plan

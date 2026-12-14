@@ -143,18 +143,3 @@ def day_items(key, day):
             items.append(({"type": "write", "text": letters}, {"value": "ok"}))
     return items
 
-
-def week_overview(key, day):
-    """给家长端展示：本周总内容量与每天分配。"""
-    entry = CURRICULA.get(key) or CURRICULA[DEFAULT_KEY]
-    date = dt.date.fromisoformat(day)
-    rng = random.Random(week_seed(key, date))
-    pool = list(entry["pool"])
-    rng.shuffle(pool)
-    if entry.get("week_size"):
-        pool = pool[:entry["week_size"]]
-    return {
-        "name": entry["name"],
-        "total": len(pool),
-        "per_day": distribute(len(pool)),
-    }

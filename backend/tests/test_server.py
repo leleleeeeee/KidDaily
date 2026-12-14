@@ -209,6 +209,13 @@ class ServerTest(unittest.TestCase):
             finally:
                 exc.close()
 
+    def test_meta_endpoint(self):
+        status, data = self._request("GET", "/api/meta")
+        self.assertEqual(status, 200)
+        by_kind = {entry["kind"]: entry for entry in data["kinds"]}
+        self.assertEqual(by_kind["math"]["tiers"], [9, 12, 15])
+        self.assertEqual(by_kind["pinyin"]["auto_label"], "随机题型")
+
     def test_bad_month_rejected(self):
         status, _ = self._request("GET", "/api/history?month=2026-13")
         self.assertEqual(status, 400)

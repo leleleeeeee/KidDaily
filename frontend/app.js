@@ -20,6 +20,7 @@
     weekdayCurriculum: null,
     modalChar: null,
     parentPin: null,
+    kindMeta: null,
     calendarMonth: null,
     history: null
   };
@@ -296,16 +297,15 @@
   }
 
   function kindLabel(page) {
-    if (page.kind === 'math') {
-      return '数学';
-    }
-    if (page.kind === 'sudoku') {
-      return '数独';
-    }
-    if (page.kind === 'poem') {
-      return '古诗抄写';
-    }
-    return '识字';
+    var labels = {
+      math: '数学',
+      sudoku: '数独',
+      poem: '古诗抄写',
+      literacy: '识字',
+      pinyin: '拼音',
+      english: '英语'
+    };
+    return labels[page.kind] || '练习';
   }
 
   // ------------------------------------------------------------ 数学
@@ -1159,18 +1159,16 @@
     }
     $('submit-btn').disabled = true;
     api('POST', '/submit', { page_id: page.id, answers: payload }).then(function (result) {
-      if (inPractice) {
-        applyPracticeResults(page, result);
-      } else {
-        applyPageResults(page, result);
-      }
+      applyResults(page, result, inPractice);
     }).catch(function (err) {
       toast(err.message || '提交失败，请再试一次');
       renderActions();
     });
   }
 
-  function applyPracticeResults(page, result) {
+  // 每日页与练习页共用判分结果处理；差异：每日页更新打卡状态并庆祝，
+  // 练习页不清掉语言题的已选答案（保留选择方便改），提示文案也不同。
+  function applyResults(page, result, inPractice) {
     var wrong = 0;
     result.results.forEach(function (r) {
       if (r.correct) {
@@ -1186,57 +1184,28 @@
         state.answers[r.id] = '';
       } else if (q.kind === 'sudoku') {
         state.answers[r.id] = q.prompt.puzzle.slice();
-      }
-    });
-    state.practicePassed = result.page_passed;
-    state.selectedSudoku = null;
-    var nextMath = null;
-    page.items.forEach(function (q) {
-      if (!nextMath && q.kind === 'math' && !state.locked[q.id]) {
-        nextMath = q.id;
-      }
-    });
-    state.selectedMath = nextMath;
-    renderAll();
-    if (wrong > 0) {
-      toast('还有 ' + wrong + ' 题要改');
-    }
-  }
-
-  function applyPageResults(page, result) {
-    var wrong = 0;
-    result.results.forEach(function (r) {
-      if (r.correct) {
-        state.locked[r.id] = true;
-        return;
-      }
-      wrong += 1;
-      var q = findQuestion(r.id);
-      if (!q || r.missing) {
-        return;
-      }
-      if (q.kind === 'math') {
-        state.answers[r.id] = '';
-      } else if (q.kind === 'sudoku') {
-        state.answers[r.id] = q.prompt.puzzle.slice();
-      } else {
+      } else if (!inPractice) {
         state.answers[r.id] = '';
       }
     });
 
-    if (result.checkin) {
-      state.today.checkin = result.checkin;
-    }
-    if (result.page_passed) {
-      if (!page.passed) {
-        page.passed = true;
-        state.today.progress.passed_pages += 1;
+    if (inPractice) {
+      state.practicePassed = result.page_passed;
+    } else {
+      if (result.checkin) {
+        state.today.checkin = result.checkin;
       }
-      state.pagePassed = true;
-      state.nextPageId = result.next_page_id;
-      var index = state.today.pages.indexOf(page);
-      if (index >= 0 && state.today.pages[index + 1]) {
-        state.today.pages[index + 1].unlocked = true;
+      if (result.page_passed) {
+        if (!page.passed) {
+          page.passed = true;
+          state.today.progress.passed_pages += 1;
+        }
+        state.pagePassed = true;
+        state.nextPageId = result.next_page_id;
+        var index = state.today.pages.indexOf(page);
+        if (index >= 0 && state.today.pages[index + 1]) {
+          state.today.pages[index + 1].unlocked = true;
+        }
       }
     }
 
@@ -1250,12 +1219,12 @@
     state.selectedMath = nextMath;
 
     renderAll();
-    if (result.checkin && result.checkin.newly_passed) {
+    if (!inPractice && result.checkin && result.checkin.newly_passed) {
       showCelebration(result.checkin);
-    } else if (result.page_passed) {
+    } else if (!inPractice && result.page_passed) {
       toast('本页全对！');
     } else if (wrong > 0) {
-      toast('还有 ' + wrong + ' 题要重做');
+      toast(inPractice ? '还有 ' + wrong + ' 题要改' : '还有 ' + wrong + ' 题要重做');
     }
   }
 
@@ -1270,15 +1239,95 @@
     $('practice-modal').classList.add('hidden');
   }
 
+  // 题型选项的单一来源在服务端 kinds.py，经 /api/meta 拉取后缓存在这里。
+  // meta 未到时先显示「随机难度」兜底，到齐后自动重渲染当前弹窗。
+  var kindMetaPromise = null;
+
+  function loadKindMeta() {
+    if (state.kindMeta) {
+      return Promise.resolve(state.kindMeta);
+    }
+    if (kindMetaPromise) {
+      return kindMetaPromise;
+    }
+    kindMetaPromise = api('GET', '/meta').then(function (data) {
+      state.kindMeta = data;
+      kindMetaPromise = null;
+      return data;
+    }).catch(function () {
+      kindMetaPromise = null;
+      return null;
+    });
+    return kindMetaPromise;
+  }
+
+  function kindMetaFor(kind) {
+    if (!state.kindMeta || !state.kindMeta.kinds) {
+      return null;
+    }
+    var found = null;
+    state.kindMeta.kinds.forEach(function (entry) {
+      if (entry.kind === kind) {
+        found = entry;
+      }
+    });
+    return found;
+  }
+
+  function levelOptionsFor(kind) {
+    var meta = kindMetaFor(kind);
+    if (!meta) {
+      var autoLabel = state.kindMeta ? state.kindMeta.auto_label : '随机难度';
+      return [['auto', autoLabel]];
+    }
+    var options = [['auto', meta.auto_label]];
+    (meta.levels || []).forEach(function (level) {
+      options.push([level.value, level.label]);
+    });
+    return options;
+  }
+
+  // 题量分三档：短时间 / 中时间（默认）/ 长时间，约对应 3 / 5 / 8 分钟
+  function countOptionsFor(kind, level) {
+    if (kind === 'chinese' && level === 'poem') {
+      return [['', '固定 1 首']];
+    }
+    var meta = kindMetaFor(kind);
+    if (!meta || !meta.tiers) {
+      return [['', '默认']];
+    }
+    var unit = meta.unit || '题';
+    return [
+      [String(meta.tiers[0]), '短时间（' + meta.tiers[0] + ' ' + unit + '）'],
+      [String(meta.tiers[1]), '中时间（' + meta.tiers[1] + ' ' + unit + '）'],
+      [String(meta.tiers[2]), '长时间（' + meta.tiers[2] + ' ' + unit + '）']
+    ];
+  }
+
+  function defaultCountValue(kind, level) {
+    if (kind === 'chinese' && level === 'poem') {
+      return '';
+    }
+    var meta = kindMetaFor(kind);
+    return meta && meta.tiers ? String(meta.tiers[1]) : '';
+  }
+
   function renderPracticeOptions() {
     var kind = $('practice-kind').value;
     var levelSelect = $('practice-level');
     var countSelect = $('practice-count');
     levelSelect.innerHTML = '';
     countSelect.innerHTML = '';
-    fillSelect(levelSelect, LEVEL_OPTIONS[kind] || LEVEL_OPTIONS.auto);
+    fillSelect(levelSelect, levelOptionsFor(kind));
     fillSelect(countSelect, countOptionsFor(kind, levelSelect.value));
     countSelect.value = defaultCountValue(kind, levelSelect.value);
+    if (!state.kindMeta) {
+      loadKindMeta().then(function (data) {
+        if (data) {
+          renderPracticeOptions();
+        }
+      });
+    }
   }
 
   function renderPracticeCounts() {
@@ -1533,6 +1582,9 @@
   function loadParentSettings() {
     api('GET', '/parent/settings', null, { 'X-Parent-Pin': state.parentPin }).then(function (data) {
       state.curricula = data.curricula;
+      if (data.kind_meta) {
+        state.kindMeta = data.kind_meta;
+      }
       state.weekdayCurriculum = data.weekday_curriculum;
       plans.weekend = data.weekend_plan.slice();
       renderPlans();
@@ -1552,89 +1604,8 @@
     ['english', '英语']
   ];
 
-  var LEVEL_OPTIONS = {
-    auto: [['auto', '随机难度']],
-    math: [
-      ['auto', '随机难度'],
-      ['1', '10 以内'],
-      ['2', '20 以内'],
-      ['3', '50 以内'],
-      ['4', '100 以内']
-    ],
-    sudoku: [
-      ['auto', '随机难度'],
-      ['1', '4×4'],
-      ['2', '6×6'],
-      ['3', '9×9']
-    ],
-    chinese: [
-      ['auto', '随机'],
-      ['literacy', '识字'],
-      ['poem', '古诗抄写']
-    ],
-    pinyin: [
-      ['auto', '随机题型'],
-      ['1', '声母认读'],
-      ['2', '韵母认读'],
-      ['3', '声调'],
-      ['4', '拼读'],
-      ['5', '跟读'],
-      ['6', '书写']
-    ],
-    english: [
-      ['auto', '随机题型'],
-      ['1', '大小写配对'],
-      ['2', '字母顺序'],
-      ['3', '听音选字母'],
-      ['4', '看图选词'],
-      ['5', '单词缺字母'],
-      ['6', '跟读'],
-      ['7', '书写'],
-      ['8', '字母学习'],
-      ['9', '音标学习']
-    ]
-  };
+  // 难度与题量选项见上方 levelOptionsFor / countOptionsFor，数据源为服务端 meta。
 
-  // 题量分三档：短时间 / 中时间（默认）/ 长时间，约对应 3 / 5 / 8 分钟
-  var COUNT_VALUES = {
-    math: [9, 12, 15],
-    sudoku: [1, 2, 3],
-    chinese: [4, 8, 12],
-    pinyin: [6, 10, 15],
-    english: [6, 10, 15]
-  };
-
-  var COUNT_UNITS = {
-    math: '题',
-    sudoku: '盘',
-    chinese: '个字',
-    pinyin: '题',
-    english: '题'
-  };
-
-  function countOptionsFor(kind, level) {
-    if (kind === 'chinese' && level === 'poem') {
-      return [['', '固定 1 首']];
-    }
-    var values = COUNT_VALUES[kind];
-    if (!values) {
-      return [['', '默认']];
-    }
-    var unit = COUNT_UNITS[kind];
-    return [
-      [String(values[0]), '短时间（' + values[0] + ' ' + unit + '）'],
-      [String(values[1]), '中时间（' + values[1] + ' ' + unit + '）'],
-      [String(values[2]), '长时间（' + values[2] + ' ' + unit + '）']
-    ];
-  }
-
-  function defaultCountValue(kind, level) {
-    if (kind === 'chinese' && level === 'poem') {
-      return '';
-    }
-    var values = COUNT_VALUES[kind];
-    return values ? String(values[1]) : '';
-  }
 
   function renderPlans() {
     renderCurriculum();
@@ -1666,7 +1637,9 @@
       $('curriculum-info').textContent = '';
       return;
     }
-    var sizes = distribute(entry.week_total, 5);
+    var sizes = entry.per_day && entry.per_day.length === 5
+      ? entry.per_day
+      : distribute(entry.week_total, 5);
     var names = ['周一', '周二', '周三', '周四', '周五'];
     $('curriculum-info').textContent = '本周 ' + entry.week_total + ' 个 · ' +
       names.map(function (name, index) {
@@ -1707,7 +1680,7 @@
       row.appendChild(head);
 
       var controls = el('div', 'plan-line plan-controls');
-      var level = selectBox('plan-level', LEVEL_OPTIONS[spec.kind] || LEVEL_OPTIONS.auto, spec.level);
+      var level = selectBox('plan-level', levelOptionsFor(spec.kind), spec.level);
       level.addEventListener('change', function () {
         spec.level = level.value;
         renderPlans();
@@ -1855,6 +1828,7 @@
     bindCalendar();
     bindParent();
     initVersionWatch();
+    loadKindMeta();
     refreshVoices();
     if (window.speechSynthesis) {
       window.speechSynthesis.onvoiceschanged = function () {

@@ -101,14 +101,6 @@ def _blend_item(rng):
     )
 
 
-def _auto_item(rng, level, index):
-    if level <= 1:
-        return _initial_item(rng) if index % 2 == 0 else _final_item(rng)
-    if level == 2:
-        return _tone_item(rng)
-    return _blend_item(rng)
-
-
 def _read_item(rng):
     if rng.random() < 0.5:
         text, speech = rng.choice(INITIALS)
