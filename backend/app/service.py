@@ -250,7 +250,8 @@ def _create_page(conn, day, kind, seq, rng, level, count, created):
         for index, (prompt, answer) in enumerate(english.generate_items(rng, level, count), 1):
             _insert_question(conn, page_id, day, kind, index, level, prompt, answer, created)
     else:
-        for index, (prompt, answer) in enumerate(literacy.generate_items(rng, count), 1):
+        items = literacy.generate_items(rng, count, _literacy_weights(conn))
+        for index, (prompt, answer) in enumerate(items, 1):
             _insert_question(conn, page_id, day, kind, index, 1, prompt, answer, created)
     return page_id
 
@@ -301,7 +302,9 @@ def _heal_literacy_pages(conn, day):
             continue
         target = DEFAULT_ITEM_COUNTS["literacy"]
         rows = conn.execute("SELECT prompt FROM questions WHERE page_id = ?", (page["id"],)).fetchall()
-        if len(rows) == target and all("words" in json.loads(r["prompt"]) for r in rows):
+        # 题面已带组词即当前格式，保留生成时的字数（尊重家长自定义）；
+        # 只升级缺组词的旧格式页。
+        if rows and all("words" in json.loads(r["prompt"]) for r in rows):
             continue
         # 写入前再确认一次，避免和「完成本页」的请求竞争
         guard = conn.execute(
@@ -313,9 +316,41 @@ def _heal_literacy_pages(conn, day):
         if guard:
             continue
         conn.execute("DELETE FROM questions WHERE page_id = ?", (page["id"],))
-        for index, (prompt, answer) in enumerate(literacy.generate_items(rng, target), 1):
+        items = literacy.generate_items(rng, target, _literacy_weights(conn))
+        for index, (prompt, answer) in enumerate(items, 1):
             _insert_question(conn, page["id"], day, "literacy", index, 1, prompt, answer, created)
         conn.commit()
+
+
+def _question_day(day_key):
+    """把 daily 的 YYYY-MM-DD 或 practice- 的时间戳键解析回日期，失败返回 None。"""
+    try:
+        if day_key.startswith(PRACTICE_PREFIX):
+            return dt.datetime.strptime(day_key[len(PRACTICE_PREFIX):][:8], "%Y%m%d").date()
+        return dt.date.fromisoformat(day_key)
+    except (TypeError, ValueError):
+        return None
+
+
+def _literacy_weights(conn, today=None):
+    """识字间隔复习的抽样权重：最近没见过的字权重大，未见过的字最大。
+
+    只读取现有题面（题目生成后即入库），不改变已有页内容；同一天内
+    多次生成仍由调用方的种子决定，结果快照在 questions 表里。
+    """
+    today = today or dt.date.today()
+    latest = {}
+    for row in conn.execute("SELECT day, prompt FROM questions WHERE kind = 'literacy'"):
+        char = json.loads(row["prompt"]).get("char")
+        seen = _question_day(row["day"])
+        if char and seen and (char not in latest or seen > latest[char]):
+            latest[char] = seen
+    weights = {}
+    for char in literacy.CHAR_BANK:
+        seen = latest.get(char)
+        age = 35 if seen is None else max(0, (today - seen).days)
+        weights[char] = 1.0 + min(age, 35) / 5.0
+    return weights
 
 
 def _is_solved(conn, question_id):
@@ -440,18 +475,65 @@ def get_today(conn, day):
 
 # ---------------------------------------------------------------- 自由练习
 
+def _new_practice_day():
+    return PRACTICE_PREFIX + dt.datetime.now().strftime("%Y%m%d%H%M%S%f")
+
+
+def _finish_practice_page(conn, page_id):
+    conn.commit()
+    _trim_practice_pages(conn)
+    page = conn.execute("SELECT * FROM pages WHERE id = ?", (page_id,)).fetchone()
+    return _page_payload(conn, page)
+
+
 def create_practice_page(conn, kind, level="auto", count=None):
     """生成一页自由练习（不参与打卡），返回页面数据。"""
     rng = random.Random()
     spec = {"kind": kind, "level": level or "auto", "count": count}
     page_kind, page_level, page_count = _resolve_spec(rng, spec)
-    day = PRACTICE_PREFIX + dt.datetime.now().strftime("%Y%m%d%H%M%S%f")
     created = dt.datetime.now().isoformat(timespec="seconds")
-    page_id = _create_page(conn, day, page_kind, 1, rng, page_level, page_count, created)
-    conn.commit()
-    _trim_practice_pages(conn)
-    page = conn.execute("SELECT * FROM pages WHERE id = ?", (page_id,)).fetchone()
-    return _page_payload(conn, page)
+    page_id = _create_page(conn, _new_practice_day(), page_kind, 1, rng, page_level, page_count, created)
+    return _finish_practice_page(conn, page_id)
+
+
+REVIEW_KINDS = ("math", "sudoku", "pinyin", "english")
+
+
+def create_review_page(conn, kind="auto", count=None):
+    """把最近做错、且尚未做对的题组成一页复习（不参与打卡）。
+
+    kind="auto" 时取最近错题所属的题型；也可以指定具体题型。
+    没有符合条件的错题时抛 ValueError，由服务端转成提示。
+    """
+    rows = conn.execute(
+        "SELECT q.kind, q.difficulty, q.prompt, q.answer, MAX(a.created_at) AS wrong_at "
+        "FROM questions q JOIN attempts a ON a.question_id = q.id AND a.is_correct = 0 "
+        "WHERE q.kind IN (?, ?, ?, ?) "
+        "AND NOT EXISTS (SELECT 1 FROM attempts c WHERE c.question_id = q.id AND c.is_correct = 1) "
+        "GROUP BY q.id ORDER BY wrong_at DESC, q.id DESC",
+        REVIEW_KINDS,
+    ).fetchall()
+    if kind != "auto":
+        rows = [row for row in rows if row["kind"] == kind]
+    if not rows:
+        raise ValueError("还没有错题可以复习")
+    page_kind = rows[0]["kind"]
+    limit = _count_or_default(count, DEFAULT_ITEM_COUNTS[page_kind], kinds.MAX_COUNTS[page_kind])
+    items = []
+    seen_prompts = set()
+    for row in rows:
+        if row["kind"] != page_kind or len(items) >= limit:
+            continue
+        if row["prompt"] in seen_prompts:
+            continue
+        seen_prompts.add(row["prompt"])
+        items.append((json.loads(row["prompt"]), json.loads(row["answer"])))
+    level = rows[0]["difficulty"] or 1
+    created = dt.datetime.now().isoformat(timespec="seconds")
+    page_id = _create_page_with_items(conn, _new_practice_day(), page_kind, 1, level, items, created)
+    payload = _finish_practice_page(conn, page_id)
+    payload["review"] = True
+    return payload
 
 
 def _trim_practice_pages(conn, keep=20):
@@ -617,6 +699,68 @@ def get_history(conn, month, ref_day):
         "streak": current_streak(conn, ref_day),
         "total_checkins": totals["c"],
         "total_stars": totals["s"],
+    }
+
+
+def get_parent_report(conn, ref_day):
+    """家长周报（只读聚合）：本周打卡、各科正确率、识字覆盖。
+
+    数据全部来自既有 attempts/questions/checkins，不新增记录。
+    识字覆盖按题面出现过的字统计：见过不等于掌握，仅供陪学参考。
+    """
+    ref = dt.date.fromisoformat(ref_day)
+    start = ref - dt.timedelta(days=ref.weekday())
+    end = start + dt.timedelta(days=6)
+    start_s, end_s = start.isoformat(), end.isoformat()
+
+    passed = [
+        row["day"] for row in conn.execute(
+            "SELECT day FROM checkins WHERE day BETWEEN ? AND ? AND passed = 1 ORDER BY day",
+            (start_s, end_s),
+        )
+    ]
+
+    by_kind = {}
+    for row in conn.execute(
+        "SELECT q.kind AS kind, SUM(a.is_correct) AS correct, COUNT(*) AS total "
+        "FROM attempts a JOIN questions q ON q.id = a.question_id "
+        "WHERE q.day BETWEEN ? AND ? AND q.day NOT LIKE ? "
+        "GROUP BY q.kind",
+        (start_s, end_s, PRACTICE_PREFIX + "%"),
+    ):
+        total = row["total"] or 0
+        correct = row["correct"] or 0
+        by_kind[row["kind"]] = {
+            "correct": correct,
+            "total": total,
+            "accuracy": (100 * correct // total) if total else None,
+        }
+
+    first_seen = {}
+    week_seen = set()
+    for row in conn.execute(
+        "SELECT day, prompt FROM questions WHERE kind = 'literacy' AND day NOT LIKE ?",
+        (PRACTICE_PREFIX + "%",),
+    ):
+        char = json.loads(row["prompt"]).get("char")
+        if not char:
+            continue
+        if char not in first_seen or row["day"] < first_seen[char]:
+            first_seen[char] = row["day"]
+        if start_s <= row["day"] <= end_s:
+            week_seen.add(char)
+    literacy_report = {
+        "week_distinct": len(week_seen),
+        "week_new": sum(1 for char in week_seen if start_s <= first_seen[char] <= end_s),
+        "total_distinct": len(first_seen),
+        "bank_size": len(literacy.CHAR_BANK),
+    }
+    return {
+        "week_start": start_s,
+        "week_end": end_s,
+        "passed_days": passed,
+        "by_kind": by_kind,
+        "literacy": literacy_report,
     }
 
 

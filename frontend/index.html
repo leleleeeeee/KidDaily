@@ -74,6 +74,8 @@
         <button type="button" id="weekend-add" class="btn-add">＋ 添加一页</button>
         <button type="button" id="weekend-random" class="btn-add">全部随机</button>
 
+        <h3 class="plan-title">本周学习报告</h3>
+        <div id="parent-report" class="curriculum-info">进入家长页后加载</div>
         <p class="muted plan-note">每页可单独选择题型、难度和数量；「随机」表示当天随机决定。保存后对新生成的题目生效。</p>
         <button type="button" id="parent-save" class="btn-primary">保存设置</button>
         <button type="button" id="parent-reset" class="btn-danger">重新生成今天的题目</button>
@@ -92,6 +94,7 @@
       <div class="practice-title">自由练习</div>
       <label class="field-label" for="practice-kind">题型</label>
       <select id="practice-kind" class="select">
+        <option value="review">复习错题</option>
         <option value="math">数学</option>
         <option value="sudoku">数独</option>
         <option value="chinese">语文</option>

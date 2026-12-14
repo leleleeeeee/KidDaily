@@ -202,6 +202,71 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(settings["kind_meta"]["kinds"][0]["kind"], "math")
         self.assertEqual(len(settings["curricula"][0]["per_day"]), 5)
 
+    def test_review_page_uses_recent_wrong(self):
+        # 没有错题时明确报错
+        with self.assertRaises(ValueError):
+            service.create_review_page(self.conn)
+
+        service.ensure_day(self.conn, WEEKEND)
+        page = self._pages(WEEKEND)[0]  # 数学页
+        answers = self._page_answers(page["id"])
+        first_id = list(answers)[0]
+        wrong_prompt = json.loads(
+            self.conn.execute("SELECT prompt FROM questions WHERE id = ?", (int(first_id),)).fetchone()["prompt"]
+        )
+        answers[first_id] = 999
+        service.submit_page(self.conn, WEEKEND, page["id"], answers)
+
+        review = service.create_review_page(self.conn)
+        self.assertTrue(review["review"])
+        self.assertEqual(review["kind"], "math")
+        prompts = [q["prompt"] for q in review["items"]]
+        self.assertIn(wrong_prompt, prompts)
+
+        # 把错题做对后，它不再进入复习页
+        service.submit_page(self.conn, WEEKEND, page["id"], {first_id: self._page_answers(page["id"])[first_id]})
+        with self.assertRaises(ValueError):
+            service.create_review_page(self.conn, "math")
+
+    def test_literacy_weights_favor_unseen(self):
+        page = service.create_practice_page(self.conn, "chinese", "literacy", 4)
+        seen = {q["prompt"]["char"] for q in page["items"]}
+        weights = service._literacy_weights(self.conn)
+        unseen = next(c for c in weights if c not in seen)
+        for char in seen:
+            self.assertLess(weights[char], weights[unseen])
+
+        # 生成器层面：权重极低的字不应被抽中，权重极高的字应入选
+        from app.generators import literacy as literacy_gen
+        favored = literacy_gen.CHAR_BANK[0]
+        skewed = {c: 0.0001 for c in literacy_gen.CHAR_BANK}
+        skewed[favored] = 1000.0
+        items = literacy_gen.generate_items(random.Random(3), 4, skewed)
+        self.assertIn(favored, [p["char"] for p, _ in items])
+
+    def test_parent_report(self):
+        service.update_parent_settings(
+            self.conn, weekend_plan=[{"kind": "chinese", "level": "literacy", "count": 4}]
+        )
+        service.ensure_day(self.conn, WEEKEND)
+        page = self._pages(WEEKEND)[0]
+        service.submit_page(self.conn, WEEKEND, page["id"], {})
+
+        report = service.get_parent_report(self.conn, WEEKEND)
+        self.assertIn(WEEKEND, report["passed_days"])
+        self.assertEqual(report["literacy"]["week_distinct"], 4)
+        self.assertEqual(report["literacy"]["week_new"], 4)
+        self.assertEqual(report["literacy"]["total_distinct"], 4)
+
+        # 另一天做数学答错一题，周报应统计到该科目的正确率
+        service.ensure_day(self.conn, WEEKDAY)
+        weekday_page = self._pages(WEEKDAY)[0]
+        self._pass_page(WEEKDAY, weekday_page["id"])
+        report = service.get_parent_report(self.conn, WEEKDAY)
+        self.assertIn(WEEKDAY, report["passed_days"])
+        self.assertGreaterEqual(report["by_kind"]["pinyin"]["total"], 1)
+        self.assertEqual(report["by_kind"]["pinyin"]["accuracy"], 100)
+
     def test_practice_page(self):
         page = service.create_practice_page(self.conn, "math", "1", 6)
         self.assertEqual(page["kind"], "math")

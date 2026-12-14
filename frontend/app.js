@@ -251,7 +251,7 @@
     container.innerHTML = '';
     if (state.practicePage) {
       var head = el('div', 'practice-head');
-      head.appendChild(el('h2', 'section-title', '自由练习 · ' + kindLabel(state.practicePage)));
+      head.appendChild(el('h2', 'section-title', (state.practicePage.review ? '错题复习 · ' : '自由练习 · ') + kindLabel(state.practicePage)));
       var backLink = el('button', 'back-link', '← 返回今日');
       backLink.type = 'button';
       backLink.addEventListener('click', exitPractice);
@@ -1275,6 +1275,9 @@
   }
 
   function levelOptionsFor(kind) {
+    if (kind === 'review') {
+      return [['auto', '最近做错的题']];
+    }
     var meta = kindMetaFor(kind);
     if (!meta) {
       var autoLabel = state.kindMeta ? state.kindMeta.auto_label : '随机难度';
@@ -1289,6 +1292,9 @@
 
   // 题量分三档：短时间 / 中时间（默认）/ 长时间，约对应 3 / 5 / 8 分钟
   function countOptionsFor(kind, level) {
+    if (kind === 'review') {
+      return [['', '按最近错题出题']];
+    }
     if (kind === 'chinese' && level === 'poem') {
       return [['', '固定 1 首']];
     }
@@ -1588,7 +1594,50 @@
       state.weekdayCurriculum = data.weekday_curriculum;
       plans.weekend = data.weekend_plan.slice();
       renderPlans();
+      loadParentReport();
     });
+  }
+
+  function loadParentReport() {
+    api('GET', '/parent/report', null, { 'X-Parent-Pin': state.parentPin }).then(function (data) {
+      renderParentReport(data);
+    }).catch(function (err) {
+      var box = $('parent-report');
+      if (box) {
+        box.textContent = '本周报告加载失败：' + err.message;
+      }
+    });
+  }
+
+  function renderParentReport(report) {
+    var box = $('parent-report');
+    if (!box) {
+      return;
+    }
+    box.innerHTML = '';
+    function line(text) {
+      box.appendChild(el('div', null, text));
+    }
+    line('本周（' + report.week_start + ' 至 ' + report.week_end + '）打卡 ' +
+      report.passed_days.length + ' 天');
+    var labels = { math: '数学', sudoku: '数独', pinyin: '拼音', english: '英语' };
+    var kinds = Object.keys(report.by_kind || {});
+    if (!kinds.length) {
+      line('本周还没有做题记录');
+    }
+    kinds.forEach(function (kind) {
+      var item = report.by_kind[kind];
+      var text = (labels[kind] || kind) + '：答对 ' + item.correct + '/' + item.total;
+      if (item.accuracy !== null && item.accuracy !== undefined) {
+        text += '（正确率 ' + item.accuracy + '%）';
+      }
+      line(text);
+    });
+    if (report.literacy) {
+      line('识字：本周见过 ' + report.literacy.week_distinct + ' 个字，其中新字 ' +
+        report.literacy.week_new + ' 个；累计见过 ' + report.literacy.total_distinct +
+        '/' + report.literacy.bank_size + ' 个');
+    }
   }
 
   // 页面编排编辑器

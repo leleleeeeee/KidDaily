@@ -538,12 +538,26 @@ WORDS = {
 }
 
 
-def generate_items(rng, count=PER_PAGE):
-    """生成一页识字内容，返回 [(prompt, answer), ...]。"""
+def generate_items(rng, count=PER_PAGE, weights=None):
+    """生成一页识字内容，返回 [(prompt, answer), ...]。
+
+    weights 为 {字: 权重} 时按权重无重复抽样（间隔复习：最近没见过的字
+    权重大）；为 None 时均匀随机（保持旧种子下的确定性）。
+    """
     count = min(count, len(CHAR_BANK))
     pool = list(CHAR_BANK)
-    rng.shuffle(pool)
+    if weights:
+        # Efraimidis-Spirakis 加权抽样：key = u^(1/w)，取 key 最大者
+        keyed = []
+        for char in pool:
+            weight = weights.get(char, 1.0)
+            keyed.append((rng.random() ** (1.0 / max(weight, 1e-6)), char))
+        keyed.sort(reverse=True)
+        picked = [char for _, char in keyed[:count]]
+    else:
+        rng.shuffle(pool)
+        picked = pool[:count]
     return [
         ({"char": char, "words": WORDS[char]}, {"value": char})
-        for char in pool[:count]
+        for char in picked
     ]

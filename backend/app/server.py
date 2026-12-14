@@ -111,7 +111,7 @@ def create_server(config):
                 if method == "POST" and path == "/api/practice":
                     data = self.read_json() or {}
                     kind = data.get("kind")
-                    if kind not in ("math", "sudoku", "chinese", "pinyin", "english"):
+                    if kind not in ("math", "sudoku", "chinese", "pinyin", "english", "review"):
                         return self.send_json({"error": "题型不对"}, 400)
                     level = data.get("level", "auto")
                     if not isinstance(level, str):
@@ -121,7 +121,13 @@ def create_server(config):
                         isinstance(count, bool) or not isinstance(count, int) or not (1 <= count <= 20)
                     ):
                         return self.send_json({"error": "数量不对"}, 400)
-                    page = service.create_practice_page(conn, kind, level, count)
+                    try:
+                        if kind == "review":
+                            page = service.create_review_page(conn, "auto", count)
+                        else:
+                            page = service.create_practice_page(conn, kind, level, count)
+                    except ValueError as exc:
+                        return self.send_json({"error": str(exc)}, 400)
                     return self.send_json({"page": page})
 
                 if method == "POST" and path == "/api/submit":
@@ -155,6 +161,11 @@ def create_server(config):
                     if not self.check_pin(self.headers.get("X-Parent-Pin")):
                         return self.send_json({"error": "密码不对"}, 403)
                     return self.send_json(service.get_parent_settings(conn))
+
+                if method == "GET" and path == "/api/parent/report":
+                    if not self.check_pin(self.headers.get("X-Parent-Pin")):
+                        return self.send_json({"error": "密码不对"}, 403)
+                    return self.send_json(service.get_parent_report(conn, service.today()))
 
                 if method == "POST" and path == "/api/parent/settings":
                     data = self.read_json() or {}
