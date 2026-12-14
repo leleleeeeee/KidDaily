@@ -151,6 +151,22 @@ def create_server(config):
                         return self.send_json({"error": "先完成前面的页面"}, 409)
                     return self.send_json(result)
 
+                if method == "POST" and path == "/api/draft":
+                    data = self.read_json()
+                    if data is None:
+                        return self.send_json({"error": "请求格式不对"}, 400)
+                    page_id = data.get("page_id")
+                    answers = data.get("answers")
+                    if isinstance(page_id, bool) or not isinstance(page_id, int):
+                        return self.send_json({"error": "缺少页码"}, 400)
+                    if not isinstance(answers, dict):
+                        return self.send_json({"error": "缺少答案"}, 400)
+                    try:
+                        service.save_draft(conn, page_id, answers)
+                    except service.PageNotFound:
+                        return self.send_json({"error": "这一页不存在"}, 404)
+                    return self.send_json({"ok": True})
+
                 if method == "GET" and path == "/api/history":
                     month = (query.get("month") or [service.today()[:7]])[0]
                     if not _valid_month(month):

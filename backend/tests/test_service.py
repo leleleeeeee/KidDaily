@@ -202,6 +202,23 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(settings["kind_meta"]["kinds"][0]["kind"], "math")
         self.assertEqual(len(settings["curricula"][0]["per_day"]), 5)
 
+    def test_draft_save_and_clear_on_submit(self):
+        service.ensure_day(self.conn, WEEKEND)
+        page = self._pages(WEEKEND)[0]
+        first_q = self.conn.execute(
+            "SELECT id FROM questions WHERE page_id = ? ORDER BY seq LIMIT 1", (page["id"],)
+        ).fetchone()["id"]
+        service.save_draft(self.conn, page["id"], {str(first_q): "7"})
+        today = service.get_today(self.conn, WEEKEND)
+        self.assertEqual(today["pages"][0]["draft"], {str(first_q): "7"})
+
+        with self.assertRaises(service.PageNotFound):
+            service.save_draft(self.conn, 999999, {})
+
+        self._pass_page(WEEKEND, page["id"])
+        today = service.get_today(self.conn, WEEKEND)
+        self.assertIsNone(today["pages"][0]["draft"])
+
     def test_review_page_uses_recent_wrong(self):
         # 没有错题时明确报错
         with self.assertRaises(ValueError):

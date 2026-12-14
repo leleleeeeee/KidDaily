@@ -432,12 +432,14 @@ def _page_payload(conn, page):
         passed = completed
     else:
         passed = bool(questions) and solved_count == len(questions)
+    draft_row = conn.execute("SELECT answers FROM drafts WHERE page_id = ?", (page["id"],)).fetchone()
     return {
         "id": page["id"],
         "kind": page["kind"],
         "seq": page["seq"],
         "passed": passed,
         "items": items,
+        "draft": json.loads(draft_row["answers"]) if draft_row else None,
     }
 
 
@@ -575,6 +577,26 @@ def _evaluate(question, raw):
     return False
 
 
+def save_draft(conn, page_id, answers):
+    """保存一页未提交的作答草稿，刷新或换设备后可续做。
+
+    已通过的页面直接清掉草稿；草稿只是孩子自己输入的内容，不参与判分。
+    """
+    page = conn.execute("SELECT id FROM pages WHERE id = ?", (page_id,)).fetchone()
+    if not page:
+        raise PageNotFound()
+    created = dt.datetime.now().isoformat(timespec="seconds")
+    if _page_passed(conn, page_id):
+        conn.execute("DELETE FROM drafts WHERE page_id = ?", (page_id,))
+    else:
+        conn.execute(
+            "INSERT INTO drafts(page_id, answers, updated_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(page_id) DO UPDATE SET answers = excluded.answers, updated_at = excluded.updated_at",
+            (page_id, json.dumps(answers, ensure_ascii=False), created),
+        )
+    conn.commit()
+
+
 def submit_page(conn, day, page_id, answers):
     is_practice = day.startswith(PRACTICE_PREFIX)
     if not is_practice:
@@ -612,6 +634,8 @@ def submit_page(conn, day, page_id, answers):
                 (q["id"], json.dumps(raw, ensure_ascii=False), 1 if correct else 0, created),
             )
             results.append({"id": q["id"], "kind": q["kind"], "correct": correct})
+    # 提交即消耗草稿，避免已清空的错答在刷新后“复活”
+    conn.execute("DELETE FROM drafts WHERE page_id = ?", (page_id,))
     conn.commit()
 
     page_passed = _page_passed(conn, page_id)

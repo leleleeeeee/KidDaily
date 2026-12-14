@@ -54,6 +54,12 @@ CREATE TABLE IF NOT EXISTS page_completions (
     completed_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS drafts (
+    page_id INTEGER PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
+    answers TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL

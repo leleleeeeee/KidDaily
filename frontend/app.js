@@ -119,6 +119,62 @@
     return found;
   }
 
+  // 草稿：未提交作答防抖保存到服务端，刷新后从 page.draft 恢复。
+  var draftTimer = null;
+
+  function applyDraft(page) {
+    if (!page || !page.draft) {
+      return;
+    }
+    page.items.forEach(function (q) {
+      if (q.solved || state.locked[q.id]) {
+        return;
+      }
+      var value = page.draft[q.id];
+      if (value === undefined || value === null) {
+        return;
+      }
+      if (q.kind === 'sudoku') {
+        if (value.length === q.prompt.puzzle.length) {
+          state.answers[q.id] = value.slice();
+        }
+      } else if (q.kind === 'math') {
+        state.answers[q.id] = String(value);
+      } else {
+        state.answers[q.id] = value;
+      }
+    });
+  }
+
+  function scheduleDraftSave() {
+    var page = state.practicePage || currentPage();
+    if (!page) {
+      return;
+    }
+    var editable = state.practicePage
+      ? !state.practicePassed
+      : page.id === state.currentPageId && !state.pagePassed;
+    if (!editable) {
+      return;
+    }
+    if (draftTimer) {
+      clearTimeout(draftTimer);
+    }
+    var pageId = page.id;
+    var snapshotPage = page;
+    draftTimer = setTimeout(function () {
+      var payload = {};
+      snapshotPage.items.forEach(function (q) {
+        if (!state.locked[q.id] && state.answers[q.id] !== undefined) {
+          payload[q.id] = state.answers[q.id];
+        }
+      });
+      api('POST', '/draft', { page_id: pageId, answers: payload }).catch(function () {
+        // 草稿保存失败不打扰孩子，页面内存里的答案仍在
+      });
+    }, 700);
+  }
+
   function loadToday() {
     return api('GET', '/today').then(function (data) {
       state.today = data;
@@ -146,6 +202,7 @@
             state.answers[q.id] = q.solved_answer;
           }
         });
+        applyDraft(page);
       });
       var page = currentPage();
       if (page && page.kind === 'math') {
@@ -164,6 +221,7 @@
     renderActions();
     renderKeypadForPage();
     autoFit();
+    scheduleDraftSave();
   }
 
   function renderAll() {
@@ -246,6 +304,28 @@
     return '语文';
   }
 
+  function appendCompanionHint(container, page) {
+    var text = null;
+    if (page.kind === 'poem') {
+      text = '请家长陪着读一遍，再认真抄写';
+    } else if (page.kind === 'literacy') {
+      text = '请家长陪着认一认、写一写，写完再点按钮';
+    } else if (page.kind === 'pinyin' || page.kind === 'english') {
+      var needsCompanion = false;
+      page.items.forEach(function (q) {
+        if (q.prompt && (q.prompt.type === 'read' || q.prompt.type === 'write')) {
+          needsCompanion = true;
+        }
+      });
+      if (needsCompanion) {
+        text = '这一页需要大声读、动手写，请家长陪着完成';
+      }
+    }
+    if (text) {
+      container.appendChild(el('div', 'companion-hint', text));
+    }
+  }
+
   function renderPage() {
     var container = $('page-container');
     container.innerHTML = '';
@@ -257,6 +337,7 @@
       backLink.addEventListener('click', exitPractice);
       head.appendChild(backLink);
       container.appendChild(head);
+      appendCompanionHint(container, state.practicePage);
       renderKind(state.practicePage, !state.practicePassed);
       return;
     }
@@ -277,6 +358,7 @@
     }
     var editable = page.id === state.currentPageId && !state.pagePassed;
     container.appendChild(el('h2', 'section-title', pageTitle(page)));
+    appendCompanionHint(container, page);
     renderKind(page, editable);
   }
 
@@ -853,11 +935,34 @@
     $('page-container').appendChild(list);
   }
 
+  // 无语音时的兜底：家长按住才显示答案字母，松开即隐藏
+  function revealButton(text) {
+    var btn = el('button', 'speaker', '?');
+    btn.type = 'button';
+    function show(event) {
+      if (event && event.preventDefault) {
+        event.preventDefault();
+      }
+      btn.textContent = text;
+    }
+    function hide() {
+      btn.textContent = '?';
+    }
+    btn.addEventListener('touchstart', show);
+    btn.addEventListener('touchend', hide);
+    btn.addEventListener('mousedown', show);
+    btn.addEventListener('mouseup', hide);
+    btn.addEventListener('mouseleave', hide);
+    return btn;
+  }
+
   function languagePrompt(prompt, canSpeak, voice) {
     var box = el('div', 'language-prompt');
     if (prompt.type === 'initial_sound') {
       if (canSpeak) {
         box.appendChild(soundButton(prompt.speech, voice));
+      } else {
+        box.appendChild(el('div', 'language-note', '请家长大声读这个音：' + prompt.speech));
       }
       box.appendChild(el('div', 'language-note', '听一听，选出正确的字母'));
     } else if (prompt.type === 'final_name') {
@@ -878,6 +983,9 @@
     } else if (prompt.type === 'listen_letter') {
       if (canSpeak) {
         box.appendChild(soundButton(prompt.speech, voice));
+      } else {
+        box.appendChild(revealButton(prompt.speech));
+        box.appendChild(el('div', 'language-note', '请家长按住按钮看字母，再读给孩子听'));
       }
       box.appendChild(el('div', 'language-note', '听一听，选出正确的字母'));
     } else if (prompt.type === 'picture_word') {
@@ -1219,6 +1327,7 @@
     state.selectedMath = nextMath;
 
     renderAll();
+    scheduleDraftSave();
     if (!inPractice && result.checkin && result.checkin.newly_passed) {
       showCelebration(result.checkin);
     } else if (!inPractice && result.page_passed) {
@@ -1377,6 +1486,7 @@
         state.answers[q.id] = q.prompt.puzzle.slice();
       }
     });
+    applyDraft(page);
     if (page.kind === 'math') {
       page.items.forEach(function (q) {
         if (!state.selectedMath) {
@@ -1402,6 +1512,24 @@
     }
     $('celebrate-stars').textContent = stars;
     $('celebrate-streak').textContent = '连续打卡 ' + checkin.streak + ' 天';
+    var summary = $('celebrate-summary');
+    if (summary && state.today) {
+      var units = {
+        math: ['数学', '题'], sudoku: ['数独', '盘'], literacy: ['识字', '个字'],
+        poem: ['古诗', '首'], pinyin: ['拼音', '题'], english: ['英语', '题']
+      };
+      var counts = {};
+      state.today.pages.forEach(function (page) {
+        counts[page.kind] = (counts[page.kind] || 0) + page.items.length;
+      });
+      var parts = [];
+      Object.keys(units).forEach(function (kind) {
+        if (counts[kind]) {
+          parts.push(units[kind][0] + ' ' + counts[kind] + ' ' + units[kind][1]);
+        }
+      });
+      summary.textContent = parts.length ? '今天一起完成：' + parts.join(' · ') : '';
+    }
     $('celebrate').classList.remove('hidden');
   }
 
@@ -1568,6 +1696,16 @@
       renderPlans();
     });
 
+    $('weekend-light').addEventListener('click', function () {
+      applyWeekendPreset('light');
+    });
+    $('weekend-standard').addEventListener('click', function () {
+      applyWeekendPreset('standard');
+    });
+    $('weekend-challenge').addEventListener('click', function () {
+      applyWeekendPreset('challenge');
+    });
+
     $('parent-reset').addEventListener('click', function () {
       if (!window.confirm('重新生成今天的题目？今天的记录会被清除。')) {
         return;
@@ -1659,6 +1797,68 @@
   function renderPlans() {
     renderCurriculum();
     renderPlan(plans.weekend, $('weekend-plan'));
+    renderWeekendMinutes();
+  }
+
+  // 一键预设：数量用短/中/长三档的明确数值，不再逐项手配
+  function applyWeekendPreset(name) {
+    var presets = {
+      light: [
+        { kind: 'math', level: 'auto', count: 9 },
+        { kind: 'sudoku', level: 'auto', count: 1 },
+        { kind: 'chinese', level: 'literacy', count: 4 }
+      ],
+      standard: [
+        { kind: 'math', level: '2', count: null },
+        { kind: 'math', level: '2', count: null },
+        { kind: 'sudoku', level: '1', count: null },
+        { kind: 'sudoku', level: '1', count: null },
+        { kind: 'chinese', level: 'auto', count: null }
+      ],
+      challenge: [
+        { kind: 'math', level: '3', count: 15 },
+        { kind: 'sudoku', level: '2', count: 3 },
+        { kind: 'pinyin', level: 'auto', count: 15 },
+        { kind: 'english', level: 'auto', count: 15 },
+        { kind: 'chinese', level: 'poem', count: null }
+      ]
+    };
+    plans.weekend = presets[name].map(function (spec) {
+      return { kind: spec.kind, level: spec.level, count: spec.count };
+    });
+    renderPlans();
+  }
+
+  function specMinutes(spec) {
+    if (spec.kind === 'chinese' && spec.level === 'poem') {
+      return 5;
+    }
+    var meta = kindMetaFor(spec.kind);
+    if (!meta || !meta.tiers) {
+      return 5;
+    }
+    var count = spec.count === null || spec.count === undefined
+      ? meta.tiers[1]
+      : spec.count;
+    var index = meta.tiers.indexOf(count);
+    if (index < 0) {
+      index = 1;
+    }
+    return [3, 5, 8][index];
+  }
+
+  function renderWeekendMinutes() {
+    var node = $('weekend-minutes');
+    if (!node) {
+      return;
+    }
+    var minutes = 0;
+    plans.weekend.forEach(function (spec) {
+      minutes += specMinutes(spec);
+    });
+    node.textContent = plans.weekend.length
+      ? '预计约 ' + minutes + ' 分钟 · ' + plans.weekend.length + ' 页（短档约 3 分钟、中档约 5 分钟、长档约 8 分钟一页）'
+      : '';
   }
 
   function renderCurriculum() {
