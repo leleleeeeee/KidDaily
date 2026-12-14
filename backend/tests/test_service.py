@@ -227,7 +227,7 @@ class ServiceTest(unittest.TestCase):
         self.assertNotEqual(first, other_week)
 
     def test_plan_round_trip(self):
-        plan = [{"kind": "sudoku", "level": "7", "count": 1}]
+        plan = [{"kind": "sudoku", "level": "3", "count": 1}]
         service.update_parent_settings(self.conn, weekday_curriculum="phonetic", weekend_plan=plan)
         settings = service.get_parent_settings(self.conn)
         self.assertEqual(settings["weekend_plan"], plan)

@@ -62,6 +62,9 @@ class ServerTest(unittest.TestCase):
                 )
             elif q["kind"] == "sudoku":
                 answers[str(q["id"])] = sudoku.solve(q["prompt"]["puzzle"])
+            elif q["prompt"].get("type") in ("read", "write"):
+                # 周中主题页（跟读/书写）不需要答对，孩子点「读好了/写完了」即可
+                answers[str(q["id"])] = "ok"
             # 识字页由孩子写完确认，无需答案
         return answers
 
