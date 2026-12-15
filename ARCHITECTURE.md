@@ -102,7 +102,7 @@ Static serving sends HTML with `no-store` and everything else with `no-cache` pl
 
 ## Deployment
 
-One container from `python:3.14-slim`. The image contains `backend/` and `frontend/`; runtime data lives only in the `/data` volume, so replacing the image cannot lose records as long as the compose file keeps `./data:/data`. GitHub Actions builds `ghcr.io/leleleeeeee/kiddaily:latest` and a per commit tag on every push to `main`. The NAS compose file pulls `latest` and runs Watchtower hourly with `DOCKER_API_VERSION=1.40` for the UGOS Docker daemon.
+One container from `python:3.14-slim`. The image contains `backend/` and `frontend/`; runtime data lives only in the `/data` volume, so replacing the image cannot lose records as long as the compose file keeps `./data:/data`. GitHub Actions builds `ghcr.io/leleleeeeee/kiddaily:latest` and a per commit tag on every push to `main`. The NAS compose file pulls `latest` on deploy; updating is a manual redeploy, with no auto-update container.
 
 ## Invariants a change must preserve
 
@@ -132,4 +132,4 @@ One container from `python:3.14-slim`. The image contains `backend/` and `fronte
 - `backend/tests/` holds 60 unittest cases across generators, service rules, curriculum coverage, healing safeguards (completed literacy pages are never rewritten, and current format pages keep their configured character count), practice isolation, review page derivation from wrong attempts, draft save and clear, the parent report aggregate and HTTP behaviour including PIN, page locking and caching headers.
 - The HTTP end to end test solves pages from the prompt alone, like a child, and asserts the check-in lands. It must pass on weekdays and weekends alike; weekday theme pages are read/write items answered with `ok`.
 - Test count and coverage gaps: the frontend has no automated tests. Changes to `app.js` are checked with `node --check frontend/app.js` and manual browser runs at iPad sizes.
-- Evidence gap: Watchtower behaviour on the NAS (`DOCKER_API_VERSION=1.40`) is documented in the README but was not re-verified from this machine. Stroke data is missing for the character in the poem Yuan Ri that the build script reports; that character shows enlarged without animation.
+- Evidence gap: the cause of the daily NAS unavailability that prompted removing the auto-update container is not yet confirmed from NAS logs. Stroke data is missing for the character in the poem Yuan Ri that the build script reports; that character shows enlarged without animation.

@@ -12,16 +12,3 @@ services:
       - ./data:/data
     restart: unless-stopped
     pull_policy: always
-
-  # 每小时检查一次新镜像，有更新时自动重建 kiddaily
-  watchtower:
-    image: containrrr/watchtower
-    container_name: kiddaily-watchtower
-    environment:
-      # 绿联 NAS 的 Docker 守护进程要求较新的 API 版本，不设置会报
-      # "client version 1.25 is too old"
-      - DOCKER_API_VERSION=1.40
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    command: --interval 3600 kiddaily
-    restart: unless-stopped

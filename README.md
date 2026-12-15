@@ -135,8 +135,7 @@ KidDaily/
 
 更新版本：
 
-- **自动**：watchtower 每小时检查一次 GHCR，有新镜像就自动重建 `kiddaily`。想立即检查，重启一下 `kiddaily-watchtower` 容器即可。
-- **手动**：在绿联 Docker 里对 `kiddaily` 项目点「拉取镜像」，再「重建 / 重新部署」容器；或直接重新部署本 yaml（`pull_policy: always` 会自动拉最新镜像）。
+- 在绿联 Docker 里对 `kiddaily` 项目点「拉取镜像」，再「重建 / 重新部署」容器；或直接重新部署本 yaml（`pull_policy: always` 会自动拉最新镜像）。
 - 更新后 iPad 刷新页面。
 
 说明：
@@ -144,7 +143,6 @@ KidDaily/
 - 更新只替换镜像，`data/` 卷里的打卡记录和家长设置不会被覆盖；请保持 yaml 里的 `./data:/data` 路径不变。
 - `PARENT_PIN` 是 yaml 里的环境变量：若重新粘贴仓库里的默认 yaml，密码会回到 1234，记得改回你自己的。
 - 打卡数据在 NAS 目录的 `data/` 里，更新不丢。
-- watchtower 的 `DOCKER_API_VERSION=1.40` 是为兼容绿联 NAS 的 Docker；如果日志仍报 API 版本错误，删除 watchtower 服务、改用手动更新即可。
 - GitHub 仓库和 GHCR 镜像**都设为公开**时，NAS 无需登录即可拉取；私有镜像则需要先在 NAS 上执行 `docker login ghcr.io`。
 - 家长密码通过 yaml 里的 `PARENT_PIN` 修改（默认 1234）。
 
