@@ -135,7 +135,7 @@ KidDaily/
 
 更新版本：
 
-- 在绿联 Docker 里对 `kiddaily` 项目点「拉取镜像」，再「重建 / 重新部署」容器；或直接重新部署本 yaml（`pull_policy: always` 会自动拉最新镜像）。
+- 在绿联 Docker 里对 `kiddaily` 项目先「拉取镜像」，再「重建 / 重新部署」容器。拉取失败（如 `ghcr.io context deadline exceeded`）通常是 NAS 到 GHCR 的网络问题，可稍后重试；本地已有镜像时重新部署仍能正常启动旧版本。
 - 更新后 iPad 刷新页面。
 
 说明：

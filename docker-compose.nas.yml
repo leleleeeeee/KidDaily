@@ -11,4 +11,5 @@ services:
     volumes:
       - ./data:/data
     restart: unless-stopped
-    pull_policy: always
+    # 默认（if_not_present）：本地已有镜像就直接启动，GHCR 不通也能部署；
+    # 需要更新时先手动拉取镜像再重新部署。
