@@ -35,13 +35,12 @@ def _letter_item(letter):
 
 
 def _phonetic_item(entry):
-    symbol, word, emoji, note = entry
+    symbol, word, emoji = entry
     example = ((emoji + " ") if emoji else "") + word
     return (
         {
             "type": "read",
             "text": "/" + symbol + "/",
-            "chinese": note,
             "example": example,
             "speech": word,
         },

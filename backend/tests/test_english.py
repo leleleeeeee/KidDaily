@@ -43,6 +43,18 @@ class EnglishTest(unittest.TestCase):
             prompt, _ = english._picture_word(rng)
             self.assertEqual(len(prompt["options"]), len(set(prompt["options"])))
 
+    def test_phonetic_items_have_no_chinese(self):
+        # 音标学习只显示音标与例词，不含中文说明
+        rng = random.Random(5)
+        items = english.generate_items(rng, 9, 20)
+        seen = set()
+        for prompt, _ in items:
+            self.assertNotIn("chinese", prompt)
+            self.assertTrue(prompt["text"].startswith("/"))
+            self.assertTrue(prompt["example"])
+            seen.add(prompt["text"])
+        self.assertGreater(len(seen), 5)
+
     def test_deterministic_with_seed(self):
         first = english.generate_items(random.Random("x"), 1, 6)
         second = english.generate_items(random.Random("x"), 1, 6)

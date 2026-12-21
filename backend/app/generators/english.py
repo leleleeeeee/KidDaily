@@ -40,28 +40,28 @@ LETTER_EXAMPLES = {
     "Y": ("yellow", "💛"), "Z": ("zebra", "🦓"),
 }
 
-# 音标学习：(音标, 例词, emoji, 说明)
+# 音标学习：(音标, 例词, emoji)。不带中文说明，靠音标符号和例词记忆
 PHONETICS = [
-    ("æ", "apple", "🍎", "短元音"),
-    ("ɪ", "fish", "🐟", "短元音"),
-    ("ɒ", "dog", "🐶", "短元音"),
-    ("ʌ", "sun", "☀️", "短元音"),
-    ("ə", "banana", "🍌", "弱读音"),
-    ("ɑː", "car", "🚗", "长元音"),
-    ("ɔː", "horse", "🐴", "长元音"),
-    ("uː", "moon", "🌙", "长元音"),
-    ("eɪ", "day", "☀️", "双元音"),
-    ("aɪ", "my", "", "双元音"),
-    ("əʊ", "go", "", "双元音"),
-    ("aʊ", "cow", "🐮", "双元音"),
-    ("p", "pen", "", "辅音"),
-    ("b", "book", "📖", "辅音"),
-    ("t", "tree", "🌳", "辅音"),
-    ("d", "dog", "🐶", "辅音"),
-    ("k", "cat", "🐱", "辅音"),
-    ("f", "fish", "🐟", "辅音"),
-    ("s", "sun", "☀️", "辅音"),
-    ("m", "moon", "🌙", "辅音"),
+    ("æ", "apple", "🍎"),
+    ("ɪ", "fish", "🐟"),
+    ("ɒ", "dog", "🐶"),
+    ("ʌ", "sun", "☀️"),
+    ("ə", "banana", "🍌"),
+    ("ɑː", "car", "🚗"),
+    ("ɔː", "horse", "🐴"),
+    ("uː", "moon", "🌙"),
+    ("eɪ", "day", "☀️"),
+    ("aɪ", "my", ""),
+    ("əʊ", "go", ""),
+    ("aʊ", "cow", "🐮"),
+    ("p", "pen", ""),
+    ("b", "book", "📖"),
+    ("t", "tree", "🌳"),
+    ("d", "dog", "🐶"),
+    ("k", "cat", "🐱"),
+    ("f", "fish", "🐟"),
+    ("s", "sun", "☀️"),
+    ("m", "moon", "🌙"),
 ]
 
 LEVELS = {
@@ -183,13 +183,12 @@ def _learn_letter_item(rng):
 
 
 def _learn_phonetic_item(rng):
-    symbol, word, emoji, note = rng.choice(PHONETICS)
+    symbol, word, emoji = rng.choice(PHONETICS)
     example = ((emoji + " ") if emoji else "") + word
     return (
         {
             "type": "read",
             "text": "/" + symbol + "/",
-            "chinese": note,
             "example": example,
             "speech": word,
         },
