@@ -958,14 +958,15 @@
 
   function languagePrompt(prompt, canSpeak, voice) {
     var box = el('div', 'language-prompt');
-    if (prompt.type === 'initial_sound') {
+    if (prompt.type === 'initial_sound' || prompt.type === 'final_sound') {
       if (canSpeak) {
         box.appendChild(soundButton(prompt.speech, voice));
       } else {
-        box.appendChild(el('div', 'language-note', '请家长大声读这个音：' + prompt.speech));
+        box.appendChild(el('div', 'language-note', '请家长把选项读给孩子听，让孩子选'));
       }
       box.appendChild(el('div', 'language-note', '听一听，选出正确的字母'));
     } else if (prompt.type === 'final_name') {
+      // 旧版本已生成的页面仍可能带这种题型，保留渲染
       box.appendChild(el('div', 'language-big', prompt.final));
       box.appendChild(el('div', 'language-note', '这个韵母怎么读？'));
     } else if (prompt.type === 'tone') {

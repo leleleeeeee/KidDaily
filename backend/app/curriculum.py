@@ -14,8 +14,9 @@ DEFAULT_KEY = "pinyin_final"
 
 
 def _pinyin_item(letter, sound):
+    # 不显示汉字，避免孩子看字读音而忽略拼音字母本身
     return (
-        {"type": "read", "text": letter, "speech": sound, "chinese": sound},
+        {"type": "read", "text": letter, "speech": sound},
         {"value": "ok"},
     )
 

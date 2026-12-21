@@ -71,10 +71,10 @@ def _initial_item(rng):
 
 def _final_item(rng):
     final, sound = rng.choice(FINALS)
-    options = _options(rng, sound, [item[1] for item in FINALS])
+    options = _options(rng, final, [item[0] for item in FINALS])
     return (
-        {"type": "final_name", "final": final, "options": options},
-        {"value": sound},
+        {"type": "final_sound", "speech": sound, "options": options},
+        {"value": final},
     )
 
 
@@ -106,8 +106,9 @@ def _read_item(rng):
         text, speech = rng.choice(INITIALS)
     else:
         text, speech = rng.choice(FINALS)
+    # 不显示汉字，避免孩子看字读音而忽略拼音字母本身
     return (
-        {"type": "read", "text": text, "speech": speech, "chinese": speech},
+        {"type": "read", "text": text, "speech": speech},
         {"value": "ok"},
     )
 

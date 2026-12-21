@@ -9,7 +9,7 @@ class PinyinTest(unittest.TestCase):
         rng = random.Random(3)
         expected = {
             1: "initial_sound",
-            2: "final_name",
+            2: "final_sound",
             3: "tone",
             4: "blend",
             5: "read",
@@ -41,6 +41,19 @@ class PinyinTest(unittest.TestCase):
             prompt, answer = pinyin._blend_item(rng)
             self.assertTrue(prompt["initial"])
             self.assertEqual(answer["value"], prompt["initial"] + prompt["final"])
+
+    def test_cards_have_no_chinese(self):
+        # 拼音卡片不显示汉字：跟读页只有字母，韵母题选项是字母
+        rng = random.Random(8)
+        for prompt, _ in pinyin.generate_items(rng, 5, 10):
+            self.assertNotIn("chinese", prompt)
+            self.assertNotIn("啊", prompt["text"])
+        for _ in range(100):
+            prompt, answer = pinyin._final_item(rng)
+            self.assertEqual(prompt["type"], "final_sound")
+            self.assertIn(answer["value"], prompt["options"])
+            for option in prompt["options"]:
+                self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in option))
 
     def test_deterministic_with_seed(self):
         first = pinyin.generate_items(random.Random("x"), 2, 6)
